@@ -9,6 +9,7 @@
 
 import type {
   ExpenseCategory,
+  FollowUp,
   Funding,
   ID,
   InventoryItem,
@@ -162,6 +163,49 @@ export function rememberedUnitTypes(v: Vault): string[] {
   v.recipes.forEach((r) => add(r.unitType));
   v.packaging.filter((p) => !p.archived).forEach((p) => add(p.name));
   return [...seen].sort((a, b) => a.localeCompare(b));
+}
+
+/* ------------------------------------------------------------------ */
+/* Follow-ups                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface FollowUpBuckets {
+  overdue: FollowUp[];
+  dueSoon: FollowUp[];
+  later: FollowUp[];
+  undated: FollowUp[];
+  done: FollowUp[];
+  /** Overdue plus due soon — what the dashboard puts at the top. */
+  needsAttention: FollowUp[];
+}
+
+/**
+ * Sorts follow-ups by when they are due.
+ *
+ * "Due soon" is the next seven days counting today, which is what a week of
+ * work actually looks like; a calendar week would call Sunday's job urgent
+ * on Saturday and not on Monday. Anything already done drops out of the
+ * dated groups however late it was.
+ */
+export function followUpBuckets(v: Vault, from: string): FollowUpBuckets {
+  const horizon = new Date(`${from}T00:00:00`);
+  horizon.setDate(horizon.getDate() + 6);
+  const until = horizon.toISOString().slice(0, 10);
+
+  const byDue = (a: FollowUp, b: FollowUp) =>
+    (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") ||
+    a.title.localeCompare(b.title);
+
+  const live = v.followUps.filter((f) => f.status !== "done").sort(byDue);
+  const overdue = live.filter((f) => f.dueOn && f.dueOn < from);
+  const dueSoon = live.filter((f) => f.dueOn && f.dueOn >= from && f.dueOn <= until);
+  const later = live.filter((f) => f.dueOn && f.dueOn > until);
+  const undated = live.filter((f) => !f.dueOn);
+  const done = v.followUps
+    .filter((f) => f.status === "done")
+    .sort((a, b) => (b.doneAt ?? b.createdAt).localeCompare(a.doneAt ?? a.createdAt));
+
+  return { overdue, dueSoon, later, undated, done, needsAttention: [...overdue, ...dueSoon] };
 }
 
 /* ------------------------------------------------------------------ */

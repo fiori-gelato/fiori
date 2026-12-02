@@ -537,3 +537,38 @@
   margin: 2px 0 0; width: 16px; height: 16px; flex: none;
   accent-color: var(--os-accent); cursor: pointer;
 }
+
+/* ===================== To-do & follow-ups ===================== */
+
+/* The tick is the whole point of the row, so it is a real target rather
+   than a checkbox squeezed in beside the text. */
+.os-tick {
+  flex: none;
+  width: 20px; height: 20px;
+  border: 1.5px solid var(--os-line);
+  border-radius: var(--os-radius-sm);
+  background: var(--os-surface);
+  color: var(--os-on-fill);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.os-tick:hover { border-color: var(--os-accent); }
+.os-tick.is-done {
+  background: var(--os-accent);
+  border-color: var(--os-accent);
+}
+
+/* A title that is edited where it sits: it only looks like a field once
+   you are in it, so a list of them still reads as a list. */
+.os-input--bare {
+  border-color: transparent;
+  background: transparent;
+  font-weight: 500;
+  padding-left: 4px; padding-right: 4px;
+}
+.os-input--bare:hover { border-color: var(--os-line); }
+.os-input--bare:focus {
+  border-color: var(--os-accent);
+  background: var(--os-surface);
+}

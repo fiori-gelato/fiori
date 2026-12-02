@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock } from "lucide-react";
 import { useVault } from "../VaultProvider";
 import { Bars, Card, Chip, Empty, SectionTitle, Spark, Stat } from "../ui";
 import type { ModuleProps } from "../Shell";
@@ -9,6 +9,7 @@ import {
   bestSellers,
   capitalRemaining,
   financials,
+  followUpBuckets,
   lowStock,
   monthlySeries,
   salesByChannel,
@@ -44,12 +45,70 @@ export default function Dashboard({ onNavigate }: ModuleProps) {
     .filter((r) => r.stage === "approved")
     .map((r) => ({ r, batches: batchesAvailable(vault, r) }));
 
-  const followUps = vault.customers.filter(
+  /* Customers carry their own next-contact date, kept separate from the
+     follow-up list so neither has to be moved into the other. */
+  const customerFollowUps = vault.customers.filter(
     (c) => c.followUpOn && c.followUpOn <= today()
   );
+  const fu = followUpBuckets(vault, today());
 
   return (
     <div className="os-stack">
+      {/* What is late or lands this week goes above everything else: it is
+          the only part of this screen with a deadline on it. */}
+      {fu.needsAttention.length > 0 && (
+        <>
+          <SectionTitle>
+            {fu.overdue.length > 0
+              ? `${fu.overdue.length} overdue · ${fu.dueSoon.length} due this week`
+              : `${fu.dueSoon.length} due this week`}
+          </SectionTitle>
+          <div className="os-list">
+            {fu.needsAttention.slice(0, 8).map((f) => {
+              const late = !!f.dueOn && f.dueOn < today();
+              return (
+                <div className="os-list-row" key={f.id}>
+                  {late ? (
+                    <AlertTriangle size={16} style={{ color: "var(--os-danger)" }} />
+                  ) : (
+                    <CalendarClock size={16} style={{ color: "var(--os-caramel)" }} />
+                  )}
+                  <strong>{f.title}</strong>
+                  {f.withWhom && <Chip>{f.withWhom}</Chip>}
+                  {f.status === "waiting" && <Chip tone="caramel">Waiting on them</Chip>}
+                  <span
+                    className="os-small"
+                    style={{ color: late ? "var(--os-danger)" : "var(--os-muted)" }}
+                  >
+                    {late ? "was due " : "due "}
+                    {dateLabel(f.dueOn!)}
+                  </span>
+                  <button
+                    className="os-btn os-btn--ghost os-btn--sm os-push"
+                    onClick={() => onNavigate("followups")}
+                  >
+                    Open <ArrowRight size={13} />
+                  </button>
+                </div>
+              );
+            })}
+            {fu.needsAttention.length > 8 && (
+              <div className="os-list-row">
+                <span className="os-muted os-small">
+                  and {fu.needsAttention.length - 8} more
+                </span>
+                <button
+                  className="os-btn os-btn--ghost os-btn--sm os-push"
+                  onClick={() => onNavigate("followups")}
+                >
+                  See all <ArrowRight size={13} />
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
       <div className="os-grid os-grid--4">
         <Stat
           label="Cash available"
@@ -86,7 +145,7 @@ export default function Dashboard({ onNavigate }: ModuleProps) {
         <Stat label="Open tasks" value={String(vault.plan.filter((p) => !p.done).length)} sub={overdue ? `${overdue} overdue` : "Nothing overdue"} tone={overdue ? "neg" : undefined} delay={340} />
       </div>
 
-      {(low.length > 0 || followUps.length > 0) && (
+      {(low.length > 0 || customerFollowUps.length > 0) && (
         <>
           <SectionTitle>Needs attention</SectionTitle>
           <div className="os-list">
@@ -105,7 +164,7 @@ export default function Dashboard({ onNavigate }: ModuleProps) {
                 </button>
               </div>
             ))}
-            {followUps.map((c) => (
+            {customerFollowUps.map((c) => (
               <div className="os-list-row" key={c.id}>
                 <Chip tone="caramel">Follow up</Chip>
                 <strong>{c.name}</strong>

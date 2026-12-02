@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChefHat,
   LayoutDashboard,
+  ListChecks,
   Menu,
   Moon,
   Search,
@@ -27,6 +28,7 @@ import Production from "./modules/Production";
 import Sales from "./modules/Sales";
 import Finance from "./modules/Finance";
 import Planner from "./modules/Planner";
+import FollowUps from "./modules/FollowUps";
 import SettingsModule from "./modules/SettingsModule";
 
 export type ModuleKey =
@@ -37,6 +39,7 @@ export type ModuleKey =
   | "sales"
   | "finance"
   | "planner"
+  | "followups"
   | "settings";
 
 const NAV: { key: ModuleKey; label: string; icon: typeof LayoutDashboard }[] = [
@@ -47,6 +50,7 @@ const NAV: { key: ModuleKey; label: string; icon: typeof LayoutDashboard }[] = [
   { key: "sales", label: "Sales", icon: ShoppingBag },
   { key: "finance", label: "Finance", icon: Wallet },
   { key: "planner", label: "Planner", icon: CalendarDays },
+  { key: "followups", label: "To-do & follow-ups", icon: ListChecks },
 ];
 
 const TITLES: Record<ModuleKey, string> = {
@@ -57,6 +61,7 @@ const TITLES: Record<ModuleKey, string> = {
   sales: "Sales",
   finance: "Finance",
   planner: "Planner",
+  followups: "To-do & follow-ups",
   settings: "Settings",
 };
 
@@ -112,6 +117,9 @@ export default function Shell() {
     vault.equipment.forEach((e) => add(e.name, "Equipment", "finance"));
     vault.expenses.forEach((e) => add(e.description, "Expense", "finance"));
     vault.plan.forEach((p) => add(p.title, "Plan", "planner"));
+    vault.followUps.forEach((f) =>
+      add(f.title, f.withWhom ? `Follow-up · ${f.withWhom}` : "Follow-up", "followups")
+    );
     return hits;
   }, [vault, query]);
 
@@ -125,6 +133,7 @@ export default function Shell() {
     sales: Sales,
     finance: Finance,
     planner: Planner,
+    followups: FollowUps,
     settings: SettingsModule,
   }[module];
 

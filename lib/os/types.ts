@@ -400,6 +400,37 @@ export interface DocLink {
   missingFromDrive?: boolean;
 }
 
+/**
+ * Something owed to someone, or owed by them.
+ *
+ * Separate from the planner, which is dated work of your own. A follow-up
+ * is always with a person or a company, and it can be sitting with them
+ * rather than with you — which is the state worth seeing, because nothing
+ * moves until they answer.
+ */
+export type FollowUpStatus = "open" | "waiting" | "done";
+
+export interface FollowUp {
+  id: ID;
+  title: string;
+  /** The person or company it is with. */
+  withWhom?: string;
+  dueOn?: ISODate;
+  status: FollowUpStatus;
+  notes?: string;
+  /** Where it lives — a mail thread, a quote, a document. */
+  link?: string;
+  createdAt: ISODate;
+  /** When it was marked done, so the list can show what was cleared. */
+  doneAt?: ISODate;
+}
+
+export const FOLLOW_UP_LABEL: Record<FollowUpStatus, string> = {
+  open: "Open",
+  waiting: "Waiting on them",
+  done: "Done",
+};
+
 export interface Settings {
   businessName: string;
   /** Opening loan capital, per the investor pack. */
@@ -449,6 +480,8 @@ export interface Vault {
   equipment: Equipment[];
   surveys: Survey[];
   plan: PlanItem[];
+  /** Things owed to or by someone, with a date and a state. */
+  followUps: FollowUp[];
   docs: DocLink[];
   /** Categories the user has added beyond the built-in set. */
   docCategories: DocCategoryDef[];
