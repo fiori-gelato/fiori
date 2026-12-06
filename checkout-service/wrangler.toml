@@ -1,0 +1,7 @@
+# Fiori checkout service. Cloudflare deploys this folder automatically when the repo changes.
+# The Yoco key is NOT here: it is a secret (YOCO_SECRET_KEY) saved in Cloudflare only.
+name = "fiori-checkout"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+keep_vars = true

@@ -1,0 +1,97 @@
+/*
+  Fiori checkout service (Cloudflare Worker)
+  - POST /checkout  : checks the cups, works out the total itself, and asks Yoco for a secure payment page
+  - GET  /status    : asks Yoco whether a payment went through, so the website can show "paid"
+  - GET  /          : a simple health check (shows test or live mode, never the key)
+  The Yoco secret key lives only in Cloudflare, as the secret YOCO_SECRET_KEY. It is never in this file.
+  Flavours come from the website, so new flavours need no change here. The price is worked out here from the number of cups.
+*/
+
+const PRICE_CENTS = 5000;          // R50 per 120 ml cup (can be changed in Cloudflare with a PRICE_CENTS variable)
+const MIN_CUPS = 4;
+const MAX_EACH = 10;               // more than 10 of one flavour goes to WhatsApp
+const LIVE_ORIGINS = ["https://fiori-gelato.co.za", "https://www.fiori-gelato.co.za"];
+const YOCO = "https://payments.yoco.com/api/checkouts";
+
+const mode = (env) => (env.YOCO_SECRET_KEY || "").startsWith("sk_live_") ? "live" : (env.YOCO_SECRET_KEY ? "test" : "no key");
+
+function cors(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  // live keys only answer the real website; test keys also answer previews while we build
+  const ok = LIVE_ORIGINS.includes(origin) || (mode(env) === "test" && origin);
+  return ok ? {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin",
+  } : {};
+}
+const json = (data, status, headers) => new Response(JSON.stringify(data), {status, headers: {"Content-Type": "application/json", ...headers}});
+
+function orderNumber() {
+  const d = new Date(Date.now() + 2 * 3600 * 1000);   // Cape Town time
+  const mmdd = String(d.getUTCMonth() + 1).padStart(2, "0") + String(d.getUTCDate()).padStart(2, "0");
+  const n = new Uint32Array(1); crypto.getRandomValues(n);
+  return `FIO-${mmdd}-${String(1000 + (n[0] % 9000))}`;
+}
+
+async function createCheckout(request, env, h) {
+  let body;
+  try { body = await request.json(); } catch (_) { return json({error: "Bad request"}, 400, h); }
+  const items = body && body.items && typeof body.items === "object" ? body.items : {};
+  let cups = 0; const lines = [];
+  const price = Number(env.PRICE_CENTS) > 0 ? Number(env.PRICE_CENTS) : PRICE_CENTS;
+  for (const [raw_name, raw] of Object.entries(items)) {
+    const q = Number(raw);
+    const name = String(raw_name).replace(/[^\p{L}\p{N} &'’,.()-]/gu, "").trim().slice(0, 60);
+    if (!name || !Number.isInteger(q) || q < 0) return json({error: "Unknown flavour or quantity"}, 400, h);
+    if (q > MAX_EACH) return json({error: `More than ${MAX_EACH} of one flavour is a large order. Please WhatsApp us.`}, 400, h);
+    if (q > 0) { cups += q; lines.push(`${q} x ${name}`); }
+  }
+  if (Object.keys(items).length > 30) return json({error: "Too many flavours"}, 400, h);
+  if (cups < MIN_CUPS) return json({error: `Please choose at least ${MIN_CUPS} cups.`}, 400, h);
+
+  const site = (env.SITE_URL || LIVE_ORIGINS[0]).replace(/\/$/, "");
+  const back = String(body.returnTo || "").startsWith("http") && mode(env) === "test" ? String(body.returnTo).split("?")[0] : `${site}/order.html`;
+  const orderNo = orderNumber();
+  const res = await fetch(YOCO, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "Authorization": `Bearer ${env.YOCO_SECRET_KEY}`, "Idempotency-Key": crypto.randomUUID()},
+    body: JSON.stringify({
+      amount: cups * price,
+      currency: "ZAR",
+      successUrl: `${back}?paid=${orderNo}`,
+      cancelUrl: `${back}?cancelled=${orderNo}`,
+      failureUrl: `${back}?failed=${orderNo}`,
+      metadata: {orderNo, cups: String(cups), items: lines.join(", ").slice(0, 400)},
+    }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.redirectUrl) return json({error: "Yoco could not start the payment. Please try again, or WhatsApp us."}, 502, h);
+  return json({orderNo, checkoutId: out.id, redirectUrl: out.redirectUrl, total: cups * price / 100, mode: mode(env)}, 200, h);
+}
+
+async function checkStatus(url, env, h) {
+  const id = url.searchParams.get("id") || "";
+  if (!/^ch_[A-Za-z0-9]+$/.test(id)) return json({error: "Bad checkout id"}, 400, h);
+  const res = await fetch(`${YOCO}/${id}`, {headers: {"Authorization": `Bearer ${env.YOCO_SECRET_KEY}`}});
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) return json({error: "Could not check this payment"}, 502, h);
+  return json({status: out.status, paid: out.status === "completed", orderNo: out.metadata && out.metadata.orderNo, mode: mode(env)}, 200, h);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url), h = cors(request, env);
+    if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: h});
+    if (url.pathname === "/" && request.method === "GET")
+      return new Response(`Fiori checkout is running (${mode(env)} mode).`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
+    if (!env.YOCO_SECRET_KEY) return json({error: "Checkout is not set up yet"}, 503, h);
+    if (url.pathname === "/checkout" && request.method === "POST") {
+      if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);   // only the Fiori website may start payments
+      return createCheckout(request, env, h);
+    }
+    if (url.pathname === "/status" && request.method === "GET") return checkStatus(url, env, h);
+    return json({error: "Not found"}, 404, h);
+  },
+};
