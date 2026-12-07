@@ -13,6 +13,8 @@ const MIN_CUPS = 4;
 const MAX_EACH = 10;               // more than 10 of one flavour goes to WhatsApp
 const LIVE_ORIGINS = ["https://fiori-gelato.co.za", "https://www.fiori-gelato.co.za"];
 const YOCO = "https://payments.yoco.com/api/checkouts";
+// Our EFT details (shown only to a customer who has confirmed an order). Any of these can be overridden in Cloudflare settings.
+const BANK = {bank: "FNB (First National Bank)", accountName: "", accountNumber: "63230700452", branchCode: "250655", accountType: "Cheque / current"};
 
 const mode = (env) => (env.YOCO_SECRET_KEY || "").startsWith("sk_live_") ? "live" : (env.YOCO_SECRET_KEY ? "test" : "no key");
 
@@ -79,8 +81,8 @@ async function createCheckout(request, env, h) {
 
 // EFT: gives the order a number and hands back our banking details (kept in Cloudflare settings, not on the website)
 async function createEft(request, env, h) {
-  const bank = {bank: env.BANK_NAME, accountName: env.BANK_ACCOUNT_NAME, accountNumber: env.BANK_ACCOUNT_NUMBER, branchCode: env.BANK_BRANCH_CODE, accountType: env.BANK_ACCOUNT_TYPE || ""};
-  if (!bank.bank || !bank.accountName || !bank.accountNumber || !bank.branchCode) return json({error: "EFT is not set up yet. Please pay by card, or WhatsApp us."}, 503, h);
+  const bank = {bank: env.BANK_NAME || BANK.bank, accountName: env.BANK_ACCOUNT_NAME || BANK.accountName, accountNumber: env.BANK_ACCOUNT_NUMBER || BANK.accountNumber, branchCode: env.BANK_BRANCH_CODE || BANK.branchCode, accountType: env.BANK_ACCOUNT_TYPE || BANK.accountType};
+  if (!bank.bank || !bank.accountNumber || !bank.branchCode) return json({error: "EFT is not set up yet. Please pay by card, or WhatsApp us."}, 503, h);
   const r = await readCups(request, env, h); if (r.err) return r.err;
   return json({orderNo: orderNumber(), total: r.cups * r.price / 100, items: r.lines, bank}, 200, h);
 }
