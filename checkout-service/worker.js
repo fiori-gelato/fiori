@@ -7,7 +7,7 @@
   The Yoco secret key lives only in Cloudflare, as the secret YOCO_SECRET_KEY. It is never in this file.
   Delivery is a flat fee by zone (straight-line distance from our Bergvliet kitchen to the pin of the chosen address).
   Fiori books the Uber Courier itself. The fee is worked out here, never trusted from the browser, and the website uses the same zones.
-  Beyond the last zone the delivery cost is confirmed on WhatsApp.
+  Beyond the last zone we don't deliver: the order is refused here and the website offers collection or WhatsApp instead.
   Flavours come from the website, so new flavours need no change here. The price is worked out here from the number of cups.
 */
 
@@ -84,6 +84,7 @@ async function createCheckout(request, env, h) {
   const r = await readCups(request, env, h); if (r.err) return r.err;
   const {body, cups, lines, price} = r;
   const del = deliveryFor(body);
+  if (del.unpriced) return json({error: "This address is too far for our delivery. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
   const site = (env.SITE_URL || LIVE_ORIGINS[0]).replace(/\/$/, "");
   const back = String(body.returnTo || "").startsWith("http") && mode(env) === "test" ? String(body.returnTo).split("?")[0] : `${site}/order.html`;
   const orderNo = orderNumber();
@@ -110,6 +111,7 @@ async function createEft(request, env, h) {
   if (!bank.bank || !bank.accountNumber || !bank.branchCode) return json({error: "EFT is not set up yet. Please pay by card, or WhatsApp us."}, 503, h);
   const r = await readCups(request, env, h); if (r.err) return r.err;
   const del = deliveryFor(r.body);
+  if (del.unpriced) return json({error: "This address is too far for our delivery. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
   return json({orderNo: orderNumber(), total: (r.cups * r.price + del.fee) / 100, delivery: del.fee / 100, deliveryUnpriced: Boolean(del.unpriced), items: r.lines, bank}, 200, h);
 }
 
