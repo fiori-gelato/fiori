@@ -275,7 +275,11 @@ button{font:inherit;color:inherit}
 .band--paid .dream{margin-top:0;color:var(--cocoa)}
 .band--paid .lead{margin-top:16px;color:var(--cocoa)}
 .band--paid .pill{margin-top:28px}
-.band--paid:focus-visible{outline:2px solid var(--deep-blue);outline-offset:-12px}
+.confirm-card{margin:28px auto 0;max-width:34em;padding:clamp(20px,3vw,32px);border-radius:20px;background:var(--raised);color:var(--bean);text-align:left;font:400 17px/1.5 var(--sans)}
+.confirm-card p{margin:0}
+.confirm-card p.gap{height:.9em}
+.confirm-card strong{font-weight:600}
+.band--paid:focus,.band--paid:focus-visible{outline:none}
 .band--facts .fact span{color:color-mix(in srgb,var(--cocoa) 72%,var(--cream-block))}
 .facts-in{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr) minmax(0,.8fr);gap:8px;max-width:760px;margin:0 auto}
 @media (min-width:700px){.facts-in{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
@@ -379,8 +383,9 @@ button{font:inherit;color:inherit}
 .eft-steps li::before{content:counter(step);position:absolute;left:0;top:2px;font:italic 400 28px/1 var(--serif);color:var(--gold)}
 .eft-steps a{color:var(--deep-blue);overflow-wrap:anywhere}
 .eft-note--preview{font-style:italic;color:var(--ink-soft)}
-@media (max-width:420px){.bank > div{grid-template-columns:minmax(0,1fr);gap:2px}}
-@media (max-width:420px){.bank{grid-template-columns:minmax(0,1fr);gap:4px}.bank dd{margin-bottom:12px}}
+@media (max-width:520px){.bank > div{grid-template-columns:minmax(0,1fr);gap:2px}}
+.bank dd span{white-space:nowrap}
+@media (max-width:520px){.bank{grid-template-columns:minmax(0,1fr);gap:4px}}
 .fine{margin:20px 0 0;font:italic 400 17px/1.4 var(--serif);color:var(--ink-soft)}
 
 /* the cart bar */

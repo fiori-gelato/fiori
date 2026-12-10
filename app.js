@@ -271,7 +271,7 @@
     /* delivery: a flat fee by zone, from the straight-line distance between our Bergvliet kitchen and the chosen address.
        Fiori books the Uber Courier itself. Keep ZONES in step with the checkout service (checkout-service/worker.js), which charges it. */
     const KITCHEN = {lat: -34.0486091, lng: 18.4470313};
-    const ZONES = [[4, 45], [8, 85], [12, 95], [24, 185], [35, 270]];   // up to km, fee in rand; we deliver up to 35 km, further is too far (collection, or chat to us on WhatsApp)
+    const ZONES = [[4, 45], [8, 85], [12, 95], [25, 185]];   // up to km, fee in rand; we deliver up to 25 km, further is too far (collection, or chat to us on WhatsApp)
     const kmFromKitchen = (lat, lng) => {
       const r = Math.PI / 180, dLat = (lat - KITCHEN.lat) * r, dLng = (lng - KITCHEN.lng) * r;
       const x = Math.sin(dLat / 2) ** 2 + Math.cos(KITCHEN.lat * r) * Math.cos(lat * r) * Math.sin(dLng / 2) ** 2;
@@ -355,7 +355,18 @@
           const done = pending.text.replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)");
           title.textContent = `Thank you${pending.name ? ", " + pending.name.split(/\s+/)[0] : ""}. Order ${paidNo} is paid.`;
           text.textContent = "We’ll send your order confirmation on WhatsApp shortly. Questions in the meantime? Message us.";
-          $("#paidWa").href = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(done);
+          /* the same confirmation we send on WhatsApp, shown here; WhatsApp's *bold* becomes bold */
+          const box = $("#paidConfirm");
+          if (box && pending.confirm) {
+            box.textContent = "";
+            pending.confirm.replace(/FIO-(\d+)-(\d+)/g, "FIO\u2011$1\u2011$2").split("\n").forEach((line) => {
+              const p = document.createElement("p"); if (!line.trim()) p.className = "gap";
+              line.split(/(\*[^*]+\*)/).forEach((part) => { if (!part) return; if (/^\*[^*]+\*$/.test(part)) { const b = document.createElement("strong"); b.textContent = part.slice(1, -1); p.append(b); } else p.append(part); });
+              box.append(p);
+            });
+            box.hidden = false; title.textContent = "Order Confirmation"; text.hidden = true;
+          }
+          $("#paidWa").href = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(pending.chat || done);
           Object.keys(cups).forEach((k) => delete cups[k]); render();
           if (CONTACT.liveHosts.includes(location.hostname) && !localStorage.getItem("fiori-sent-" + paidNo)) {
             fetch(CONTACT.endpoint, {method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify({_subject: `Paid order ${paidNo}`, _template: "table", _captcha: "false", order: done, ...(pending.wa ? {"Send the customer their confirmation on WhatsApp": pending.wa} : {})})}).catch(() => {});
@@ -524,7 +535,7 @@
       };
     })();
     /* checks every field, then builds the order text; returns null (and points at the problem) if something is missing */
-    const say = (t) => { msg.textContent = t; if (!eftPanel.hidden) eftMsg.textContent = t; };
+    const say = (t) => { msg.textContent = t; };
     const collect = (payWord) => {
       say("");
       [name, surname, email, phone, addr].forEach((i) => i.removeAttribute("aria-invalid"));
@@ -556,11 +567,34 @@
       const body = (no) => `FIORI DIRECT ORDER\nOrder: ${no}\n\n${chosen.map((r) => `• ${cups[r.dataset.id]} x ${r.dataset.name}`).join("\n")}\n\n${how}\nPreferred date and time: ${when}\nPayment: ${payWord}\nName: ${fullName()}${delivering ? "\nAddress: " + addr.value.trim() + (addrSpot ? `\nMap: https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}` : "") : ""}\nWhatsApp: ${ph}${em ? "\nEmail: " + em : ""}${note.value.trim() ? "\nNotes: " + note.value.trim() : ""}${delivering ? (delFee ? `\nDelivery: ${money(delFee)} (zone ${delZone}, ${delKm.toFixed(1)} km from the kitchen). Book an Uber Courier.` : "\nDelivery: to confirm on WhatsApp.") : ""}${giftText}\n\nTotal: ${money(grand(c))}`;
       const delivery = delivering && addrSpot ? {address: addr.value.trim(), lat: addrSpot.lat, lng: addrSpot.lng} : null;
       const first = name.value.trim().split(/\s+/)[0];
-      /* the customer's confirmation on WhatsApp: what they ordered, where (our collection address, or their delivery address), when, and what they owe */
-      const confirm = (no, payLines) => `Hi ${first}, thank you for your Fiori order ${no}.\n\n${chosen.map((r) => `• ${cups[r.dataset.id]} x ${r.dataset.name}`).join("\n")}\n\n${delivering ? `Delivery to: ${addr.value.trim()}${delFee ? ` (delivery ${money(delFee)})` : ""}` : `Collection from: ${PICKUP}`}\nPreferred date and time: ${when}. We’ll confirm the exact time with you here.\n\nTotal: ${money(grand(c))}${payLines ? "\n" + payLines : ""}\n\nFiori Gelato`;
-      return {c, items, body, confirm, em, ph, first, surname: surname.value.trim(), delivery, total: grand(c)};
+      /* the customer's confirmation on WhatsApp, in Fiori's own WhatsApp Business format (*bold* is WhatsApp's bold) */
+      const dayLine = (() => { const v = cal.value(); if (!v) return ""; const d = new Date(v + "T12:00:00");
+        return `${d.toLocaleDateString("en-GB", {weekday: "long"})}, ${d.getDate()} ${d.toLocaleDateString("en-GB", {month: "long"})} ${d.getFullYear()}`; })();
+      const product = (r) => { const n = r.dataset.name.replace(/\*/g, "").trim(); return /sorbet$/i.test(n) ? n : `${n} Gelato`; };
+      const confirm = (no, payLines) => [
+        `Hi, ${first}.`, `Thanks for your Fiori order ${no}.`, "",
+        ...chosen.map((r) => `• ${cups[r.dataset.id]} x ${product(r)}`), "",
+        ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`] : ["*Collection address:*", `${PICKUP}.`]), "",
+        "*Preferred date and time:*", `${dayLine}.`, `${cal.slot()}.`, "[We’ll confirm the exact time with you soon.]", "",
+        `${delivering && delFee ? "Total (with delivery)" : "Total"}: ${money(grand(c))}`, payLines, "",
+        "Thanks", "-Fiori Gelato 🔹"].join("\n");
+      /* the customer's own WhatsApp to us after paying by card (the "WhatsApp us" button on the thank-you message) */
+      const chat = (no, payLine) => [
+        "Hi, Fiori 🔹", "I’d like to chat about this order.", "",
+        "FIORI DIRECT ORDER", `Order: ${no}`, "",
+        ...chosen.map((r) => `• ${cups[r.dataset.id]} x ${r.dataset.name}`), "",
+        `- Preferred date: ${dayLine}.`, `- Preferred time: ${cal.slot()}`, "",
+        `- Name: ${fullName()}`,
+        ...(delivering ? [`- Address: ${addr.value.trim()}.`, ...(addrSpot ? [`- Map: https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : []),
+        `- WhatsApp: ${ph}`, ...(em ? [`- Email: ${em}`] : []),
+        ...(note.value.trim() ? [`- Notes: ${note.value.trim()}`] : []),
+        ...(gift && gift.checked ? [`- Gift for: ${gName.value.trim()}${phoneOk(gPhone.value) ? ` (${phoneOk(gPhone.value)})` : ""}`] : []),
+        ...(delivering && delFee ? [`- Delivery: ${money(delFee)}`] : []), "",
+        `- Total: ${money(grand(c))}`, `- Payment: ${payLine}`, "",
+        delivering ? "- Delivery by Uber" : "- Collection in Bergvliet"].join("\n");
+      return {c, items, body, confirm, chat, em, ph, first, surname: surname.value.trim(), delivery, total: grand(c)};
     };
-    const PICKUP = "18 Midwood Avenue, Bergvliet, Cape Town";   // shared only in the customer’s WhatsApp confirmation
+    const PICKUP = "18 Midwood Avenue, Bergvliet, Cape Town, 7945";   // shared only in the customer’s WhatsApp confirmation
     const waTo = (ph, text) => `https://wa.me/${String(ph).replace(/\D/g, "")}?text=` + encodeURIComponent(text);
     const api = (path, data) => fetch(CHECKOUT_URL.replace(/\/$/, "") + path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined})
       .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "failed"); return j; }));
@@ -576,73 +610,13 @@
       api("/checkout", {items: o.items, returnTo: location.href, name: fullName(), delivery: o.delivery})
         .then((j) => {
           if (!j.redirectUrl) throw new Error("failed");
-          try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, "Paid by card. Thank you!"))})); } catch (_) {}
+          try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), chat: o.chat(j.orderNo, "Paid by card (Yoco)"), confirm: o.confirm(j.orderNo, "Payment complete (card)"), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, "Payment complete (card)"))})); } catch (_) {}
           if (window.self !== window.top) window.open(j.redirectUrl, "_blank"); else location.assign(j.redirectUrl);
         })
         .catch((err) => { say(!live && err instanceof TypeError ? "Preview only: card payments open on the live site." : (err.message && err.message !== "failed" ? err.message : "We couldn’t open the payment page. Please try again, or pay by EFT.")); })
         .then(() => { send.disabled = false; syncSend(); });
     });
 
-    /* EFT: confirm the order, then show our banking details (they come from the checkout service, not this page) */
-    const eftOpen = $("#eftOpen"), eftPanel = $("#eftPanel"), eftMsg = $("#eftMsg"), eftGo = $("#eftGo");
-    let eftOrder = null;
-    const closeEft = () => { eftPanel.hidden = true; eftOpen.hidden = false; eftOpen.setAttribute("aria-expanded", "false"); eftOpen.focus({preventScroll: true}); };
-    eftOpen.addEventListener("click", () => {
-      const o = collect("EFT"); if (!o) return;
-      eftOrder = o;
-      $("#eftSummary").textContent = o.body("given when you confirm").replace(/^FIORI DIRECT ORDER\n/, "");
-      $("#eftConfirm").hidden = false; $("#eftDone").hidden = true; eftMsg.textContent = "";
-      eftPanel.hidden = false; eftOpen.hidden = true; eftOpen.setAttribute("aria-expanded", "true");
-      eftPanel.focus({preventScroll: true}); eftPanel.scrollIntoView({behavior: reduce ? "auto" : "smooth", block: "start"});
-    });
-    $("#eftBack").addEventListener("click", closeEft);
-    const SAMPLE_BANK = {bank: "FNB (First National Bank)", accountName: "", accountNumber: "•••• ••• 0452", branchCode: "250655", accountType: "Cheque / current"};
-    /* the payment reference: first initial and surname, e.g. M KOLABHAI, kept within the 20 characters most banking apps allow */
-    const payRef = (first, sur) => `${String(first || "").trim().charAt(0)} ${String(sur || "").trim()}`.toUpperCase().replace(/[^A-Z\- ]/g, "").replace(/\s+/g, " ").trim().slice(0, 20).trim();
-    const copyBtn = (btn, value, keepSpaces) => btn.addEventListener("click", () => {
-      navigator.clipboard.writeText(keepSpaces ? String(value) : String(value).replace(/\s/g, "")).then(() => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy"), 1600); }).catch(() => {});
-    });
-    const showBank = (no, bank, sample) => {
-      const rows2 = [["Bank", bank.bank], ["Account name", bank.accountName], ["Account number", bank.accountNumber, !sample], ["Branch code", bank.branchCode], ["Account type", bank.accountType]].filter((r) => r[1]);
-      const dl = $("#bank"); dl.textContent = "";
-      rows2.forEach(([k, v, copy]) => {
-        const wrap = document.createElement("div");
-        const dt = document.createElement("dt"); dt.textContent = k;
-        const dd = document.createElement("dd"); const span = document.createElement("span"); span.textContent = v; dd.append(span);
-        if (copy) { const b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("aria-label", `Copy ${k.toLowerCase()}`); copyBtn(b, v); dd.append(b); }
-        wrap.append(dt, dd); dl.append(wrap);
-      });
-      const ref = payRef(eftOrder.first, eftOrder.surname), nb = no.replace(/-/g, "‑"), amt = money(eftOrder.total);
-      $("#eftKicker").textContent = `Thank you${eftOrder.first ? ", " + eftOrder.first : ""}.`;
-      $("#eftTitle").textContent = `Order ${nb} is confirmed.`;
-      $("#eftAmount").textContent = amt; $("#eftAmount2").textContent = amt;
-      $("#eftRef").textContent = ref; $("#eftRef2").textContent = ref;
-      const rc = $("#eftRefCopy"), fresh = rc.cloneNode(true); rc.replaceWith(fresh); copyBtn(fresh, ref, true);
-      $("#eftPreview").hidden = !sample;
-      $("#eftConfirm").hidden = true; $("#eftDone").hidden = false;
-      eftPanel.focus({preventScroll: true}); eftPanel.scrollIntoView({behavior: reduce ? "auto" : "smooth", block: "start"}); buzz(30);
-    };
-    eftGo.addEventListener("click", () => {
-      const o = eftOrder; if (!o) return;
-      eftGo.disabled = true; eftGo.textContent = "Confirming"; eftMsg.textContent = "";
-      api("/eft", {items: o.items, name: fullName(), delivery: o.delivery}).then((j) => {
-        if (Number.isFinite(j.total)) o.total = j.total;   // the service's own price, delivery included
-        const text = o.body(j.orderNo);
-        const bankLines = `Bank: ${j.bank.bank}${j.bank.accountName ? "\nAccount name: " + j.bank.accountName : ""}\nAccount number: ${j.bank.accountNumber}\nBranch code: ${j.bank.branchCode}${j.bank.accountType ? "\nAccount type: " + j.bank.accountType : ""}\nAmount: ${money(o.total)}\nReference: ${payRef(o.first, o.surname)}`;
-        const waToCustomer = waTo(o.ph, o.confirm(j.orderNo, `Please pay by EFT to:\n${bankLines}\n\nSend your proof of payment here or to cpt@fiori-gelato.co.za.`));
-        /* one email: the order comes to us (with a one-tap WhatsApp link to send the customer their banking details), and a copy with the details goes to the customer if they gave an email */
-        tell({_subject: `EFT order ${j.orderNo} (awaiting payment)`, order: text, "Send the customer their confirmation and banking details on WhatsApp": waToCustomer,
-          ...(o.em ? {email: o.em, _replyto: o.em, _autoresponse: `Thank you for your Fiori order ${j.orderNo}.\n\nPlease pay by EFT to:\n${bankLines}\n\nSend your proof of payment to cpt@fiori-gelato.co.za or on WhatsApp (061 522 6675).\n\n${text}`} : {})});
-        showBank(j.orderNo, j.bank, false);
-        Object.keys(cups).forEach((k) => delete cups[k]); render();
-      }).catch((err) => {
-        if (!live && err instanceof TypeError) {   // the Claude preview can't reach the checkout service: show the layout with sample details
-          const d = new Date(), no = `FIO-${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(Math.floor(1000 + Math.random() * 9000))}`;
-          showBank(no, SAMPLE_BANK, true);
-          Object.keys(cups).forEach((k) => delete cups[k]); render();
-        } else eftMsg.textContent = err.message && err.message !== "failed" ? err.message : "We couldn’t confirm your order just now. Please try again, or WhatsApp us.";
-      }).then(() => { eftGo.disabled = false; eftGo.textContent = "Confirm order"; });
-    });
   })();
 
   /* ---------- contact ---------- */

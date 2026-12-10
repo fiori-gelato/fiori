@@ -21,7 +21,7 @@
 <link rel="preload" href="fonts/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/InstrumentSerif-Italic.ttf" as="font" type="font/ttf" crossorigin>
 <script>(function(d){d.className=d.className.replace("no-js","js");try{if(!sessionStorage.getItem("fiori-intro")){sessionStorage.setItem("fiori-intro","1");d.className+=" intro-on";}}catch(e){}})(document.documentElement);</script>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=a7149e1e">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -50,6 +50,7 @@
     <div class="band-in">
       <p class="dream" id="paidTitle">Thank you. Your payment went through.</p>
       <p class="lead" id="paidText">We’ll send your order confirmation on WhatsApp shortly.</p>
+      <div class="confirm-card" id="paidConfirm" hidden></div>
       <a class="pill" id="paidWa" href="https://wa.me/27615226675" target="_blank" rel="noopener">WhatsApp us</a>
     </div>
   </section>
@@ -156,37 +157,7 @@
         </ul>
       </div>
       <p class="msg" id="msg" role="status" aria-live="polite"></p>
-      <button class="eft-open" id="eftOpen" type="button" aria-expanded="false" aria-controls="eftPanel">Pay by EFT instead?</button>
-      <div class="eft" id="eftPanel" tabindex="-1" hidden>
-        <div id="eftConfirm">
-          <h3>Confirm your order</h3>
-          <pre id="eftSummary"></pre>
-          <p class="eft-note">Once you confirm, we’ll show our banking details. Your reference is your first initial and surname.</p>
-          <button class="pill send" id="eftGo" type="button">Confirm order</button>
-          <button class="eft-back" id="eftBack" type="button">Back to card payment</button>
-          <p class="msg" id="eftMsg" role="status" aria-live="polite"></p>
-        </div>
-        <div id="eftDone" class="eft-done" hidden>
-          <img class="eft-mark" src="assets/protea15-cocoa.svg" alt="" width="420" height="451">
-          <p class="eft-kicker" id="eftKicker">Thank you.</p>
-          <h3 class="eft-title" id="eftTitle">Your order is confirmed.</h3>
-          <p class="eft-amount"><b id="eftAmount">R0</b><span>to pay by EFT</span></p>
-          <div class="ticket">
-            <dl class="bank" id="bank"></dl>
-            <div class="ticket-ref">
-              <span class="ref-label">Use this as your reference</span>
-              <span class="ref-row"><b id="eftRef">FIO</b><button type="button" class="copy" id="eftRefCopy" aria-label="Copy reference">Copy</button></span>
-            </div>
-          </div>
-          <p class="eft-note eft-note--preview" id="eftPreview" hidden>Preview only: the account number is hidden here. The full details show on the live site.</p>
-          <ol class="eft-steps">
-            <li>Pay <span id="eftAmount2">R0</span> into the account above.</li>
-            <li>Use <span id="eftRef2">your first initial and surname</span> as the reference.</li>
-            <li>Send your proof of payment to <a href="mailto:cpt@fiori-gelato.co.za">cpt@fiori-gelato.co.za</a> or on <a href="https://wa.me/27615226675" target="_blank" rel="noopener">WhatsApp</a>.</li>
-          </ol>
-        </div>
-      </div>
-      <p class="fine">We’ll send your order confirmation on WhatsApp. For collection, it includes our collection address.</p>
+      <p class="fine">Your order confirmation will be sent via WhatsApp.</p>
     </section>
   </form>
   <div class="popnote" id="bigOrder" role="alertdialog" aria-labelledby="bigOrderText" hidden>
@@ -204,6 +175,6 @@
 <footer class="foot">
   <a class="ig-handle" href="https://www.instagram.com/fiorigelato_za/" target="_blank" rel="noopener"><span class="ig"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"/></svg></span><span>@fiorigelato_za</span></a>
 </footer>
-<script src="app.js"></script>
+<script src="app.js?v=68cb8a6f"></script>
 </body>
 </html>
