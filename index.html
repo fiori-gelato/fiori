@@ -1,436 +1,78 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-ZA" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fiori Gelato · Coming soon</title>
-<meta name="description" content="Small-batch gelato, churned by hand in Cape Town. Coming soon.">
-<meta property="og:title" content="Fiori Gelato · Coming soon">
-<meta property="og:description" content="Small-batch gelato, churned by hand in Cape Town.">
+<title>Fiori Gelato</title>
+<meta name="description" content="Small-batch gelato, made in Cape Town.">
+<meta property="og:title" content="Fiori Gelato">
+<meta property="og:description" content="Small-batch gelato, made in Cape Town.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://fiori-gelato.co.za/">
 <meta property="og:image" content="https://fiori-gelato.co.za/assets/og-fiori.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#faf8f4">
 <link rel="icon" type="image/svg+xml" href="assets/favicon-protea.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-protea-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-protea-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon-protea.png">
-<style>
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-body{margin:0}
-[hidden]{display:none!important}
-</style>
-<style>
-/* Layout: mobile-first, white page, everything centred and short. The blue logo large up top,
-   COMING SOON drifting along a gentle wave with the Fiori stamp between, a few lines about us, then a terracota
-   footer with two small columns and the sign-up button. Deep Blue type, Terracota for accents. */
-@font-face{font-family:"Stack Sans Text";src:url("fonts/StackSansText-VariableFont_wght.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
-@font-face{font-family:"Instrument Serif";src:url("fonts/InstrumentSerif-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
-@font-face{font-family:"Instrument Serif";src:url("fonts/InstrumentSerif-Italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:block}
-
-:root{
-  --deep-blue:#073c8c;
-  --terracota:#ab501b;
-  --nuts:#d3ad80;
-  --latte:#f4eee5;
-  --bean:#301607;
-  --white:#ffffff;
-  --bg:var(--white);
-  --fg:var(--deep-blue);
-  --rule:var(--nuts);
-  --font-sans:"Stack Sans Text",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-serif:"Instrument Serif",Georgia,"Times New Roman",serif;
-  --space-2:8px;--space-3:16px;--space-4:24px;--space-5:40px;--space-6:64px;
-  --radius-sm:4px;
-  --gutter-l:max(16px,env(safe-area-inset-left,0px));
-  --gutter-r:max(16px,env(safe-area-inset-right,0px));
-  color-scheme:light;
-}
-@media (min-width:760px){:root{--gutter-l:max(40px,env(safe-area-inset-left,0px));--gutter-r:max(40px,env(safe-area-inset-right,0px))}}
-
-html{background:var(--bg)}
-body{background:var(--bg);color:var(--fg);font-family:var(--font-sans);font-size:16px;line-height:24px;overflow-x:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
-*{box-sizing:border-box}
-img{max-width:100%;display:block}
-a{color:inherit}
-:focus-visible{outline:2px solid var(--deep-blue);outline-offset:3px}
-.about :focus-visible{outline-color:var(--latte)}
-
-.wrap{padding-left:var(--gutter-l);padding-right:var(--gutter-r);max-width:1180px;margin-inline:auto}
-.label{font:600 12px/16px var(--font-sans);letter-spacing:.2em;text-transform:uppercase}
-.headline{font:500 clamp(26px,6.5vw,32px)/1.15 var(--font-sans);text-transform:uppercase;text-wrap:balance;margin:0}
-.accent{font:italic 400 24px/30px var(--font-serif);margin:0}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-
-.btn{appearance:none;border:0;border-radius:var(--radius-sm);font:600 12px/16px var(--font-sans);letter-spacing:.2em;text-transform:uppercase;min-height:52px;padding:18px 24px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:transform .15s ease,background-color .15s ease,color .15s ease;user-select:none;-webkit-user-select:none}
-.btn:active{transform:scale(.97)}
-.btn-latte{background:var(--latte);color:var(--terracota)}
-.btn-blue{background:var(--deep-blue);color:var(--white)}
-@media (hover:hover){.btn-latte:hover{background:var(--deep-blue);color:var(--latte)}.btn-blue:hover{background:var(--terracota)}}
-
-/* ---------- opening screen: terracota logo pulsing on white ---------- */
-.intro{position:fixed;inset:0;z-index:100;background-color:var(--white);display:grid;place-items:center;cursor:pointer;animation:introFailsafe 1.6s ease 7s forwards}
-.intro img{width:min(72vw,360px);height:auto;animation:pulse 1.8s ease-in-out infinite;transform-origin:50% 50%;will-change:transform}
-@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.05);opacity:.75}}
-.intro.leave{background-color:rgba(255,255,255,0);transition:background-color 1.8s ease .3s;pointer-events:none}
-@keyframes introFailsafe{to{opacity:0;visibility:hidden}}
-
-/* page settles in as the opening screen clears */
-body.enter .hero > *{animation:rise 1.8s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:.9s}
-@keyframes rise{from{opacity:0;transform:translateY(28px)}}
-
-/* ---------- header: the logo, large and centred ---------- */
-.top{display:flex;justify-content:center;padding-block:28px 0}
-.top img{width:min(78vw,500px);height:auto}
-
-/* ---------- hero: COMING SOON drifting along a gentle wave, the Fiori stamp between ---------- */
-.hero{padding-block:var(--space-3) var(--space-3);overflow:hidden}
-.wave{display:block;width:100%;height:170px;overflow:visible;user-select:none;-webkit-user-select:none}
-.wave text{font-family:var(--font-sans);font-weight:600;fill:var(--nuts)}
-
-/* ---------- short write-up ---------- */
-.about{padding-block:var(--space-4) var(--space-6)}
-/* a centred column, text centred too */
-.about-inner{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:480px;margin-inline:auto;text-align:center}
-@media (min-width:760px){.about-inner{max-width:560px}}
-.about .accent{color:var(--terracota)}
-.about p.body{margin:var(--space-3) 0 0;font-size:17px;line-height:26px;display:flex;flex-direction:column;gap:12px}
-.about p.body .ln{display:block;text-wrap:balance}
-
-/* ---------- footer: terracota block, small two-column info ---------- */
-.foot{background:var(--nuts);color:var(--bean);padding-block:var(--space-5) calc(var(--space-4) + env(safe-area-inset-bottom,0px))}
-.foot{position:relative;overflow:hidden}
-.foot > .wrap{position:relative;z-index:1}
-.foot-line{position:relative;z-index:1}
-/* phones: the flower sits under the button, cropped off the bottom-right corner */
-.foot-protea{display:block;width:62vw;max-width:none;height:auto;pointer-events:none;margin:-36px calc(-1 * var(--gutter-r) - 14vw) calc(-1 * var(--space-4) - env(safe-area-inset-bottom,0px) - 22vw) auto}
-/* laptops: it fills the empty right-hand side instead */
-@media (min-width:860px){.foot-protea{position:absolute;z-index:0;margin:0;right:-8%;bottom:-36%;width:440px}}
-.foot :focus-visible{outline-color:var(--bean)}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4) var(--space-3);max-width:560px;margin-inline:auto}
-.col{display:flex;flex-direction:column;gap:6px;min-width:0}
-.col .h{font:italic 400 22px/1.2 var(--font-serif)}
-.col p,.col a{margin:0;font:400 14px/20px var(--font-sans)}
-.col a{text-decoration:underline;text-underline-offset:3px}
-.col.wide{grid-column:1 / -1}
-.col a.ig{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;text-decoration:none;min-height:32px}
-.col a.ig img{width:22px;height:22px}
-@media (hover:hover){.col a.ig:hover{text-decoration:underline;text-underline-offset:3px}}
-.foot .btn{width:100%;margin-top:var(--space-2)}
-.foot .btn-latte{background:var(--bean);color:var(--latte)}
-@media (hover:hover){.foot .btn-latte:hover{background:var(--deep-blue);color:var(--latte)}}
-.foot-line{max-width:560px;margin:var(--space-5) auto 0;padding-top:var(--space-4);border-top:1px solid rgba(48,22,7,.35)}
-.foot-line .web{margin-top:var(--space-2)}
-
-/* ---------- notify sheet ---------- */
-.scrim{position:fixed;inset:0;z-index:40;background:rgba(48,22,7,.6);display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--white);color:var(--deep-blue);width:100%;max-width:520px;max-height:100%;overflow-y:auto;padding:var(--space-4) max(20px,env(safe-area-inset-right,0px)) calc(var(--space-4) + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:var(--space-3);animation:sheetIn .32s cubic-bezier(.2,.9,.3,1)}
-@keyframes sheetIn{from{transform:translateY(40px);opacity:0}}
-.sheet :focus-visible{outline-color:var(--deep-blue)}
-.sheet-top{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3)}
-.sheet-top .label{color:var(--terracota)}
-.close{appearance:none;border:0;background:transparent;color:var(--deep-blue);font:600 12px/16px var(--font-sans);letter-spacing:.2em;text-transform:uppercase;min-height:44px;padding:0 4px;cursor:pointer}
-.sheet form{display:flex;flex-direction:column;gap:var(--space-3)}
-.field{display:flex;flex-direction:column;gap:6px}
-.field .label{font-size:11px}
-.field input{font:400 16px/24px var(--font-sans);color:var(--bean);background:var(--white);border:1.5px solid var(--deep-blue);border-radius:var(--radius-sm);padding:12px 14px;min-height:50px;width:100%}
-.field input::placeholder{color:rgba(48,22,7,.45)}
-.check{display:flex;gap:12px;align-items:flex-start;font:400 14px/20px var(--font-sans);color:var(--bean)}
-.check input{width:22px;height:22px;margin:0;flex:0 0 auto;accent-color:var(--deep-blue)}
-.err{color:var(--terracota);font:600 13px/19px var(--font-sans);margin:0;min-height:19px}
-.sheet .btn-blue{width:100%}
-.sheet .btn-blue[disabled]{opacity:.6;cursor:progress}
-.done{display:flex;flex-direction:column;gap:var(--space-2)}
-@media (min-width:640px){.scrim{align-items:center}.sheet{padding:var(--space-5)}}
-
-@media (prefers-reduced-motion:reduce){
-  .intro img{animation:none}
-  .intro.leave{opacity:0;transition:opacity .5s ease}
-  body.enter .hero > *{animation:none}
-  .sheet{animation:none}
-}
-</style>
-
+<link rel="preload" href="fonts/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/InstrumentSerif-Italic.ttf" as="font" type="font/ttf" crossorigin>
+<script>(function(d){d.className=d.className.replace("no-js","js");try{if(!sessionStorage.getItem("fiori-intro")){sessionStorage.setItem("fiori-intro","1");d.className+=" intro-on";}}catch(e){}})(document.documentElement);</script>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-<div class="intro" id="intro" aria-hidden="true">
-  <img src="assets/logo-new-blue.svg" alt="">
+<body class="home">
+<a class="skip" href="#main">Skip to content</a>
+<div class="intro" aria-hidden="true"><img class="intro-mark" src="assets/protea15-gold.svg" alt="" width="420" height="451"></div>
+<header class="bar">
+  <a class="mark" href="index.html" aria-label="Home"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 424.69 150"><path fill="currentColor" d="M256.08,281.76a12.93,12.93,0,0,0,3.2,1.8c4.6.4,9.4.6,14,.8h13.2c1.2,0,2.2.2,3.8.2a172.2,172.2,0,0,1,0,17.6h-32.8a9.52,9.52,0,0,0-1,2.8c-.2,8.4-.2,16.8-.2,25.4a69.83,69.83,0,0,0,.2,11.2c.8,8.6.2,17.4.4,26a1.55,1.55,0,0,1-.2.6,11,11,0,0,1-5.2.6,25,25,0,0,0-8.6.6c-6,1.4-12,.2-18,.6a13,13,0,0,1-3-1v-65.6c0-5.8-.2-11.8,0-17.8,0-2-.8-4.2-.6-6.2.8-5.4-.8-10.8.4-16-1.2-11.4-.4-22.8-.6-34.2v-2.8c6-1,11.8-2,17.8-.6a17.12,17.12,0,0,0,7.8,0c4-.8,7.8-.2,11.8,0,5,.6,10.2.2,15.2.2h14c2.4,0,5-.2,7.4-.2a11.8,11.8,0,0,1,2.8.4v17a7.09,7.09,0,0,1-2.2.6c-4.6,0-9.2-.2-13.8-.2-4.2,0-8.6.2-12.8.2-4.2.2-8.2,0-12.6,0-1,6.6.6,13,.4,19.4C256.68,269.16,256.28,275.36,256.08,281.76Z" transform="translate(-221 -223.88)"></path><path fill="currentColor" d="M307.88,226.76c10.4-2.8,20.2-.4,30.4-.4l-.6,8c0,15-.2,29.8-.2,44.8,0,5,.6,9.8.6,14.6-.2,2,.4,4,.2,5.8a28.91,28.91,0,0,0-.8,5.8v16.4c0,3.6-.4,7.4-.4,11.2,0,2.6.4,5,.4,7.6v16.8c.2,3,.6,6.2.8,9.4-5.6,1.8-11,2.8-16.8,1.8-3.6-.6-7,.2-10.4,1-1.8.4-2.2.4-2.4-1.2V362c-.2-3.4-.6-7-.6-10.6a31.29,31.29,0,0,1,.4-6.2c0-1.2.2-2.4.2-3.6-.2-9.2-.4-18.2-.4-27.4,0-13.2.4-26.4.4-39.6,0-7.6-.4-15.2-.4-22.8,0-2.6.4-5.2.4-7.8,0-4,.4-8-.6-12C307.68,230.56,307.88,229,307.88,226.76Z" transform="translate(-221 -223.88)"></path><path fill="currentColor" d="M443.68,271.16c.4,2.6.4,5.2,1.2,7.6,1.6,4.8,1.2,9.6,1.4,14.4,0,3-.2,6.2-.4,9.2-.4,4.2-.8,8.4-1.4,12.6a141,141,0,0,1-2.6,15.6,24.77,24.77,0,0,1-4,10.2c-2.2,3.2-3.6,6.8-5.4,10.2a22.19,22.19,0,0,1-6.8,9.2l-7.8,6.2c-1.8,1.4-10.4,4-12.4,4.6-3.6,1-7.2-.2-10.6-.2-1.8,0-3.8-1.2-5.6-1.6a56.13,56.13,0,0,0-6.2-1.6l-1.8-.6c-3.4-2.4-6.8-4.4-10.2-6.8a46.9,46.9,0,0,1-10-10.8,65,65,0,0,1-6-10.2c-1.6-3.2-2.4-6.8-3.4-10.2-2.2-7.4-2.8-15.2-3.2-22.8-.4-4.6.4-9.4.8-14.2.2-3,.4-6.2.8-9.2,1.2-10,3.4-19.8,7.6-29a57.36,57.36,0,0,1,10.8-16.2,50.4,50.4,0,0,1,15-10.8,22.92,22.92,0,0,1,6.6-1.8c5.6-1.2,11.2-1.6,16.6-.2,3.2.8,6.4,1.4,9.2,2.4,5.2,2.2,10.4,4.6,13.2,10.2a47.23,47.23,0,0,0,7.2,10.6c3.4,4.2,4.8,9,6,14.2.8,2.8,1.4,5.8,2,8.8C444.08,271,443.88,271.16,443.68,271.16Zm-48.6-32.6c-6.8,5.4-8.2,13-9.8,19.8a273.24,273.24,0,0,0-4,28.6c-.6,7.4-.6,15-.8,22.6a80.16,80.16,0,0,0,.2,9.8,107.08,107.08,0,0,0,2.8,16c1.4,6,2.6,12,6.8,17a10.58,10.58,0,0,0,9,4.8,10,10,0,0,0,9-5,54,54,0,0,0,6-17.6,128.25,128.25,0,0,0,2.2-17.6c.2-8,1-15.8,1.2-23.8,0-2.8-.2-5.8,0-8.6,0-4.6-.4-9-.8-13.6a3.71,3.71,0,0,0-.4-1.4c-.2-1.8-.6-3.6-.8-5.2a60.57,60.57,0,0,0-1.2-6.4c-.8-2.8-2-5.6-2.8-8.2a19.53,19.53,0,0,0-4.2-6.8C403.88,239,399.88,237.56,395.08,238.56Z" transform="translate(-221 -223.88)"></path><path fill="currentColor" d="M533.67,313c7.4,19.4,17.2,37.2,26,56-11.8,1.8-23.6.4-35.39.8-3-2.4-3.8-6.2-5.21-9.6-1.59-3.4-2.59-6.8-4-10.4l-6.59-16.2c-1.8-4.2-3.6-8.4-5.41-12.8H492.88c0,2.2-.2,4.4,0,6.4.2,2.4.8,4.8-.2,7a2.19,2.19,0,0,0,0,1.6c1.6,11,.4,22.2.6,33.2,0,.2-.2.4-.6,1h-34.8c0-.8-.2-1.6-.2-2.6-.2-8-.2-16-.6-24-.4-6.8-.4-13.8-.2-20.6v-21c0-7.4.2-14.8-.2-22.2a49.2,49.2,0,0,1,0-9.4c.2-1.4-.4-2.8-.2-4,0-10.8.2-21.6.4-32.4a18.69,18.69,0,0,0-.4-4.6c-.6-2,.8-3,2.2-3.2a100.4,100.4,0,0,1,13.4-.8c2.8-.2,5.4.4,8.2.4,3,0,6-.6,9-.4,7.79.2,15.6-.4,23.2,1.2,3,.4,6,.6,8.8.8,8,.6,14.39,4.6,20.59,9.2l5.8,4.8c4.8,3.8,5.8,9.6,7.4,15a72.63,72.63,0,0,1,2,9,30.92,30.92,0,0,1,.8,6.2c-.2,4.4-.4,9-1,13.4-1,5.6-2.8,11-6.4,15.4-2.8,3.4-6.6,5.8-10,8.6a6.23,6.23,0,0,0-1.8,1.4C537.87,312.36,535.87,313,533.67,313Zm-41-8.2c5.8,1,10.39-1,14.6-3.2,9.59-4.8,13.4-13.6,14.4-23.6a47.85,47.85,0,0,0-2.2-19.2c-2-5.6-5.61-10-11.2-12.2a108.8,108.8,0,0,0-11.4-3.8,29.4,29.4,0,0,0-4.2,0c-.6,4.2.8,8.2-1,11.8-.2.2-.2.8-.2,1.2a40.17,40.17,0,0,1,.2,5c0,4.2.2,8.6,0,12.8,0,4.2.8,8.4.4,12.6-.4,2.8.4,5.6.4,8.4C492.68,298,492.68,301.36,492.68,304.76Z" transform="translate(-221 -223.88)"></path><path fill="currentColor" d="M569.67,226.76c10.4-2.8,20.2-.4,30.4-.4l-.6,8c0,15-.2,29.8-.2,44.8,0,5,.6,9.8.6,14.6-.2,2,.4,4,.2,5.8a28.91,28.91,0,0,0-.8,5.8v16.4c0,3.6-.4,7.4-.4,11.2,0,2.6.4,5,.4,7.6v16.8c.2,3,.6,6.2.8,9.4-5.6,1.8-11,2.8-16.8,1.8-3.6-.6-7,.2-10.4,1-1.8.4-2.2.4-2.4-1.2V362c-.2-3.4-.6-7-.6-10.6a31.29,31.29,0,0,1,.4-6.2c0-1.2.2-2.4.2-3.6-.2-9.2-.4-18.2-.4-27.4,0-13.2.4-26.4.4-39.6,0-7.6-.4-15.2-.4-22.8,0-2.6.4-5.2.4-7.8,0-4,.4-8-.6-12C569.47,230.56,569.67,229,569.67,226.76Z" transform="translate(-221 -223.88)"></path><path fill="currentColor" d="M645.67,350c.2,4.6-1.4,8.8-3.2,12.6-1.4,3-3.4,6.6-7.8,7.6a43.38,43.38,0,0,1-7,1.4c-9.8,0-15.8-7.4-16.8-15.6a37.3,37.3,0,0,1-.8-6.4,30.46,30.46,0,0,1,2.8-12.6c2-4,5.6-6.2,9.4-7.4,6.2-2,12.4-1.4,17.2,3,2,1.8,3.2,4.8,4,7.4C644.47,343.16,644.87,346.56,645.67,350Z" transform="translate(-221 -223.88)"></path></svg></a>
+  <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><i></i><i></i></button>
+  <a class="burger burger--nojs" href="#menu" aria-label="Open menu"><i></i><i></i></a>
+</header>
+<div class="sheet" id="menu">
+  <nav aria-label="Menu">
+    <ul>
+      <li style="--i:0"><a href="index.html" aria-current="page">Home</a></li><li style="--i:1"><a href="flavours.html">Flavours</a></li><li style="--i:2"><a href="order.html">Direct orders</a></li><li style="--i:3"><a href="https://www.ubereats.com/store-browse-uuid/9a3e95ab-fd46-5bf5-af4f-a5d54f92ab96?diningMode=DELIVERY" target="_blank" rel="noopener">Uber Eats<small>delivery</small></a></li><li style="--i:4"><a href="contact.html">Contact us</a></li>
+    </ul>
+  </nav>
+  <div class="sheet-foot">
+    <a href="mailto:cpt@fiori-gelato.co.za">cpt@fiori-gelato.co.za</a>
+    <a class="ig" href="https://www.instagram.com/fiorigelato_za/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"/></svg></a>
+  </div>
 </div>
-
-<header class="top"><img id="topLogo" src="assets/logo-new-blue.svg" alt="Fiori Gelato"></header>
-
-<main>
+<main id="main">
   <section class="hero">
-    <h1 class="sr-only">Fiori Gelato: coming soon to Cape Town</h1>
-    <svg class="wave" id="wave" aria-hidden="true"></svg>
+    <div class="hero-mark">
+      <h1><img class="hero-logo rv" src="assets/logo-new-blue.svg" alt="Fiori Gelato" width="425" height="188"></h1>
+      <button class="burger burger--hero" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><i></i><i></i></button>
+    </div>
+    <p class="slogan rv" style="--d:1"><span>Made in small batches.</span> <em>Shared in good company.</em></p>
   </section>
-
-  <section class="about">
-    <div class="wrap about-inner">
-      <h2 class="headline">Made in small batches.</h2>
-      <p class="accent">shared in good company.</p>
-      <p class="body"><span class="ln">At Fiori, we believe good gelato is made with care. That’s why we craft ours in small batches, using authentic recipes and ingredients.</span><span class="ln">You’ll soon find us at local markets and private events across Cape Town. You can also buy directly from us.</span><span class="ln">And while we dream of one day welcoming you into our very own store, we can’t wait to share a little Fiori with you along the way.</span></p>
+  <figure class="hero-photo rv"><picture><source media="(min-width: 701px)" srcset="assets/photos/six-retouched-wide.jpg" width="1664" height="1109"><img src="assets/photos/six-retouched.jpg" alt="All six Fiori flavours, open, seen from above on a blue woven cloth, with protea lids" width="1173" height="1466" fetchpriority="high" decoding="async"></picture></figure>
+  <section class="band story" aria-label="Our story">
+    <img class="watermark" src="assets/protea15-cocoa.svg" alt="" width="420" height="451">
+    <div class="band-in">
+      <p class="lead rv" style="--d:1">At Fiori, we believe good gelato is made with care. That’s why we craft ours in small batches, using authentic recipes and ingredients.</p>
+      <p class="lead rv" style="--d:1">You’ll soon find us at markets and events around Cape Town. You can also buy directly from us, as well as via Uber Eats.</p>
+      <p class="dream rv" style="--d:2">And while we dream of one day welcoming you into our very own store, we can’t wait to share a little Fiori with you along the way.</p>
+    </div>
+  </section>
+  <section class="making" aria-label="How we make it">
+    <div class="mk-pin">
+      <div class="mk-track">
+        <figure class="mk"><picture><source media="(max-width: 700px)" srcset="assets/photos/making-spread-m.jpg" width="1080" height="1350"><img src="assets/photos/making-spread-w.jpg" alt="Spiced biscuit spread being spooned into a churning batch of gelato" width="1200" height="960" decoding="async"></picture></figure>
+        <figure class="mk"><picture><source media="(max-width: 700px)" srcset="assets/photos/making-crumbs-m.jpg" width="1080" height="1350"><img src="assets/photos/making-crumbs-w.jpg" alt="Biscuit crumbs falling from a bowl into the churn" width="1200" height="960" decoding="async"></picture></figure>
+        <figure class="mk"><picture><source media="(max-width: 700px)" srcset="assets/photos/making-scoop-m.jpg" width="1080" height="1350"><img src="assets/photos/making-scoop-w.jpg" alt="A gloved hand scooping freshly churned Spiced Biscuit gelato into a Fiori cup" width="1200" height="960" decoding="async"></picture></figure>
+        <figure class="mk"><picture><source media="(max-width: 700px)" srcset="assets/photos/making-packing-m.jpg" width="1080" height="1350"><img src="assets/photos/making-packing-w.jpg" alt="A gloved hand packing a Spiced Biscuit cup into a Fiori bag, beside a stack of cups" width="1200" height="960" decoding="async"></picture></figure>
+      </div>
     </div>
   </section>
 </main>
-
 <footer class="foot">
-  <div class="wrap">
-    <div class="cols">
-      <div class="col wide">
-        <span class="h">Be first in line.</span>
-        <a class="btn btn-latte" href="#notify" data-notify style="text-decoration:none">Tap to be notified</a>
-      </div>
-    </div>
-    <div class="foot-line">
-      <div class="col">
-        <span class="h">Follow us on our journey.</span>
-        <a class="ig" href="https://www.instagram.com/fiorigelato_za/" target="_blank" rel="noopener"><img src="assets/instagram.png" alt="" width="22" height="22">@fiorigelato_za</a>
-        <span class="label web">fiori-gelato.co.za</span>
-      </div>
-    </div>
-  </div>
-  <img class="foot-protea" src="assets/protea-latte.svg" alt="">
+  <a class="ig-handle" href="https://www.instagram.com/fiorigelato_za/" target="_blank" rel="noopener"><span class="ig"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"/></svg></span><span>@fiorigelato_za</span></a>
 </footer>
-
-<div class="scrim" id="notify" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="notifyTitle">
-    <div class="sheet-top">
-      <span class="label">Notify me</span>
-      <button class="close" type="button" id="closeSheet">Close</button>
-    </div>
-    <div id="formView">
-      <form id="notifyForm" novalidate>
-        <h2 class="headline" id="notifyTitle">Get a message when we're serving.</h2>
-        <div class="field">
-          <label class="label" for="nName">Your name (optional)</label>
-          <input id="nName" name="name" type="text" autocomplete="given-name" maxlength="60" placeholder="Thandi">
-        </div>
-        <div class="field">
-          <label class="label" for="nPhone">Mobile number</label>
-          <input id="nPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="082 123 4567" required>
-        </div>
-        <label class="check" for="nConsent">
-          <input id="nConsent" name="consent" type="checkbox" required>
-          <span>Yes, you may SMS or WhatsApp me when you start serving.</span>
-        </label>
-        <p class="err" id="nErr" role="alert"></p>
-        <button class="btn btn-blue" id="nSubmit" type="submit">Add me to the list</button>
-      </form>
-    </div>
-    <div class="done" id="doneView" hidden>
-      <h2 class="headline">You're on the list.</h2>
-      <button class="btn btn-blue" type="button" id="doneClose" style="margin-top:var(--space-3);width:100%">Close</button>
-    </div>
-  </div>
-</div>
-
-<script>
-(function(){
-  "use strict";
-  var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  function buzz(ms){ try{ if (navigator.vibrate) navigator.vibrate(ms); }catch(_){} }
-
-  /* ---------- opening screen: the logo pulses, then glides up to its place at the top ---------- */
-  (function(){
-    var intro = document.getElementById("intro");
-    var topLogo = document.getElementById("topLogo");
-    if (!intro) return;
-    var logo = intro.querySelector("img");
-    var gone = false, fontsReady = false, minDone = false;
-    function finish(){
-      if (gone) return; gone = true;
-      // stop the no-script fallback timer so it can't restart and flash the screen
-      intro.style.animation = "none";
-      void intro.offsetWidth;
-      document.body.classList.add("enter");
-      if (reduce || !topLogo || !logo.animate){
-        intro.classList.add("leave");
-        setTimeout(function(){ intro.remove(); }, 600);
-        return;
-      }
-      // freeze the pulse where it is, then fly the logo onto the header logo
-      var from = getComputedStyle(logo).transform, fromOp = getComputedStyle(logo).opacity || "1";
-      if (!from || from === "none") from = "matrix(1,0,0,1,0,0)";
-      logo.style.animation = "none";
-      logo.style.transform = from;
-      var a = logo.getBoundingClientRect(), b = topLogo.getBoundingClientRect();
-      var scale = b.width / (a.width || 1);
-      var dx = (b.left + b.width / 2) - (a.left + a.width / 2);
-      var dy = (b.top + b.height / 2) - (a.top + a.height / 2);
-      // the measured box already includes the frozen pulse scale, so undo it before moving
-      var m = from.match(/matrix\(([^,]+)/), base = m ? parseFloat(m[1]) || 1 : 1;
-      topLogo.style.visibility = "hidden";
-      intro.classList.add("leave");
-      var anim = logo.animate([
-        {transform: from, opacity: fromOp},
-        {transform: "translate(" + dx + "px," + dy + "px) scale(" + (scale * base) + ")", opacity: 1}
-      ], {duration: 1700, easing: "cubic-bezier(.65,0,.3,1)", fill: "forwards"});
-      function done(){ topLogo.style.visibility = ""; intro.remove(); }
-      anim.onfinish = done;
-      setTimeout(function(){ if (document.body.contains(intro)) done(); }, 2600);
-    }
-    function check(){ if (fontsReady && minDone) finish(); }
-    setTimeout(function(){ minDone = true; check(); }, reduce ? 600 : 2600);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fontsReady = true; check(); });
-    else fontsReady = true;
-    setTimeout(finish, 5500);
-    intro.addEventListener("click", finish);
-  })();
-
-  /* ---------- COMING SOON along a gentle wave, drifting left, with the Fiori stamp between ---------- */
-  (function(){
-    var svg = document.getElementById("wave");
-    if (!svg) return;
-    var NS = "http://www.w3.org/2000/svg", XL = "http://www.w3.org/1999/xlink";
-    var STAMP = "assets/dot-blue.svg", WORD = "COMING SOON";
-    var H = 170, W = 0, unitLen = 0, wordLen = 0, gap = 0, stampSize = 0, capMid = 0, pathLen = 0;
-    var x = 0, last = performance.now(), path = null, words = [], stamps = [], cycle = 0, spin = {};
-    // each protea gets its own random turn, and a new one every time it comes round again
-    function turn(id){ if (!(id in spin)) spin[id] = Math.random() * 360; return spin[id]; }
-    function el(tag, attrs){ var n = document.createElementNS(NS, tag); for (var k in attrs) n.setAttribute(k, attrs[k]); return n; }
-    function build(){
-      W = Math.max(320, svg.clientWidth || window.innerWidth);
-      var fs = Math.round(Math.max(36, Math.min(66, W * 0.1)));
-      var amp = Math.min(22, W * 0.04), wl = Math.max(420, W * 0.9);
-      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-      while (svg.firstChild) svg.removeChild(svg.firstChild);
-      stampSize = fs * 0.3; capMid = fs * 0.36; gap = fs * 0.9;
-      // measure the word exactly as it is drawn
-      var probe = el("text", {"font-size":fs, x:0, y:-400}); probe.textContent = WORD; svg.appendChild(probe);
-      wordLen = probe.getComputedTextLength() || fs * 6.4;
-      svg.removeChild(probe);
-      unitLen = wordLen + gap;
-      var start = -unitLen - wl, end = W + wl, mid = H * 0.56, d = "M " + start + " " + mid;
-      for (var px = start, up = true; px < end; px += wl / 2, up = !up){
-        d += " Q " + (px + wl / 4) + " " + (mid + (up ? -amp : amp) * 2) + " " + (px + wl / 2) + " " + mid;
-      }
-      var defs = el("defs", {}); path = el("path", {id:"wavePath", d:d, fill:"none"});
-      defs.appendChild(path); svg.appendChild(defs);
-      pathLen = path.getTotalLength();
-      var reps = Math.ceil(pathLen / unitLen) + 2;
-      words = []; stamps = [];
-      for (var k = 0; k < reps; k++){
-        var t = el("text", {"font-size":fs});
-        var tp = el("textPath", {href:"#wavePath"}); tp.setAttributeNS(XL, "xlink:href", "#wavePath");
-        tp.textContent = WORD; t.appendChild(tp); svg.appendChild(t); words.push(tp);
-        var im = el("image", {width:stampSize, height:stampSize, href:STAMP, preserveAspectRatio:"xMidYMid meet"});
-        im.setAttributeNS(XL, "xlink:href", STAMP);
-        svg.appendChild(im); stamps.push(im);
-      }
-      place();
-    }
-    function place(){
-      var half = stampSize / 2;
-      for (var k = 0; k < words.length; k++){
-        var w0 = x + k * unitLen;
-        words[k].setAttribute("startOffset", w0.toFixed(2));
-        var at = w0 + wordLen + gap / 2, im = stamps[k];
-        if (at < half || at > pathLen - half){ im.setAttribute("visibility", "hidden"); continue; }
-        var p = path.getPointAtLength(at), q = path.getPointAtLength(Math.min(pathLen, at + 2));
-        var ang = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI;
-        im.setAttribute("visibility", "visible");
-        // centre the stamp on the middle of the capital letters
-        im.setAttribute("transform", "translate(" + p.x.toFixed(2) + " " + p.y.toFixed(2) + ") rotate(" + ang.toFixed(2) + ") translate(0 " + (-capMid).toFixed(2) + ") rotate(" + turn(k + cycle).toFixed(1) + ") translate(" + (-half).toFixed(2) + " " + (-half).toFixed(2) + ")");
-      }
-    }
-    function step(now){
-      var dt = Math.min(.05, (now - last) / 1000); last = now;
-      x -= 55 * dt;
-      if (unitLen && -x >= unitLen){ x += unitLen; delete spin[cycle]; cycle++; }
-      place();
-      requestAnimationFrame(step);
-    }
-    build();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(build);
-    var rt = 0, lastW = 0;
-    window.addEventListener("resize", function(){
-      clearTimeout(rt);
-      rt = setTimeout(function(){ var w = svg.clientWidth; if (w !== lastW){ lastW = w; build(); } }, 150);
-    });
-    if (!reduce) requestAnimationFrame(step);
-  })();
-
-  /* ---------- notify sheet: our own form, answers sent to the Google Form ---------- */
-  var FORM_ACTION = "https://docs.google.com/forms/d/e/1FAIpQLSdQijoh9ZpniYpOCxKxh3_Ob7o5xGu9inCDs8A621yl1ySQ9Q/formResponse";
-  var FIELD = {name:"entry.836288694", phone:"entry.1644359799", consent:"entry.887649497"};
-  var CONSENT_TEXT = "Yes, you may SMS or WhatsApp me when you start serving.";
-  var scrim = document.getElementById("notify");
-  var form = document.getElementById("notifyForm");
-  var nName = document.getElementById("nName");
-  var nPhone = document.getElementById("nPhone");
-  var nConsent = document.getElementById("nConsent");
-  var nErr = document.getElementById("nErr");
-  var nSubmit = document.getElementById("nSubmit");
-  var formView = document.getElementById("formView");
-  var doneView = document.getElementById("doneView");
-  var lastFocus = null;
-
-  function openSheet(){
-    if (!scrim.hidden) return;
-    lastFocus = document.activeElement;
-    scrim.hidden = false;
-    document.documentElement.style.overflow = "hidden";
-    setTimeout(function(){ (doneView.hidden ? nPhone : document.getElementById("doneClose")).focus(); }, 60);
-  }
-  function closeSheet(){
-    if (scrim.hidden) return;
-    scrim.hidden = true;
-    document.documentElement.style.overflow = "";
-    if (location.hash === "#notify"){ try{ history.replaceState(null, "", location.pathname + location.search); }catch(_){} }
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
-  }
-  Array.prototype.forEach.call(document.querySelectorAll("[data-notify]"), function(a){
-    a.addEventListener("click", function(e){ e.preventDefault(); openSheet(); });
-  });
-  document.getElementById("closeSheet").addEventListener("click", closeSheet);
-  document.getElementById("doneClose").addEventListener("click", closeSheet);
-  scrim.addEventListener("click", function(e){ if (e.target === scrim) closeSheet(); });
-  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheet(); });
-  if (location.hash === "#notify") openSheet();
-  window.addEventListener("hashchange", function(){ if (location.hash === "#notify") openSheet(); });
-
-  // South African numbers in any common format; saved as "+27 82 123 4567" so the sheet keeps them as text
-  function normalisePhone(raw){
-    var d = String(raw || "").replace(/[\s\-().]/g, "");
-    if (/^00\d+$/.test(d)) d = "+" + d.slice(2);
-    var sa = null;
-    if (/^0\d{9}$/.test(d)) sa = d.slice(1);
-    else if (/^27\d{9}$/.test(d)) sa = d.slice(2);
-    else if (/^\+27\d{9}$/.test(d)) sa = d.slice(3);
-    if (sa) return "+27 " + sa.slice(0,2) + " " + sa.slice(2,5) + " " + sa.slice(5);
-    if (/^\+[1-9]\d{7,14}$/.test(d)) return d;
-    return null;
-  }
-
-  form.addEventListener("submit", function(e){
-    e.preventDefault();
-    nErr.textContent = "";
-    var phone = normalisePhone(nPhone.value);
-    if (!phone){ nErr.textContent = "Check your number. Try something like 082 123 4567."; nPhone.focus(); return; }
-    if (!nConsent.checked){ nErr.textContent = "Tick the box so we're allowed to message you."; nConsent.focus(); return; }
-    nSubmit.disabled = true; nSubmit.textContent = "Adding you…";
-    var body = new URLSearchParams();
-    body.append(FIELD.name, nName.value.trim().slice(0, 60));
-    body.append(FIELD.phone, phone);
-    body.append(FIELD.consent, CONSENT_TEXT);
-    fetch(FORM_ACTION, {method:"POST", mode:"no-cors", body:body}).then(function(){
-      formView.hidden = true; doneView.hidden = false;
-      form.reset();
-      document.getElementById("doneClose").focus();
-      buzz(30);
-    }).catch(function(){
-      var onSite = /fiori-gelato\.(co\.za|github\.io)$/.test(location.hostname);
-      nErr.textContent = onSite ? "We couldn't send that just now. Check your connection and try again." : "This is the preview, so it can't send sign-ups. It works on fiori-gelato.co.za.";
-    }).then(function(){
-      nSubmit.disabled = false; nSubmit.textContent = "Add me to the list";
-    });
-  });
-})();
-</script>
-
+<script src="app.js"></script>
 </body>
 </html>
