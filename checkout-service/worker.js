@@ -1,7 +1,6 @@
 /*
   Fiori checkout service (Cloudflare Worker)
   - POST /checkout  : checks the cups, works out the total itself, and asks Yoco for a secure payment page
-  - POST /eft       : checks the cups, gives the order a number and returns our banking details (set in Cloudflare)
   - GET  /status    : asks Yoco whether a payment went through, so the website can show "paid"
   - GET  /          : a simple health check (shows test or live mode, never the key)
   The Yoco secret key lives only in Cloudflare, as the secret YOCO_SECRET_KEY. It is never in this file.
@@ -16,8 +15,7 @@ const MIN_CUPS = 4;
 const MAX_EACH = 10;               // more than 10 of one flavour goes to WhatsApp
 const LIVE_ORIGINS = ["https://fiori-gelato.co.za", "https://www.fiori-gelato.co.za"];
 const YOCO = "https://payments.yoco.com/api/checkouts";
-// Our EFT details (shown only to a customer who has confirmed an order). Any of these can be overridden in Cloudflare settings.
-const BANK = {bank: "FNB (First National Bank)", accountName: "", accountNumber: "63230700452", branchCode: "250655", accountType: "Cheque / current"};
+// Card payments only (Yoco). EFT was removed on 10 Dec 2026.
 
 // Delivery zones: up to this many km in a straight line from the kitchen, this fee in rand. Keep in step with ZONES in the website's app.js.
 const KITCHEN = {lat: -34.0486091, lng: 18.4470313};   // 18 Midwood Ave, Bergvliet
@@ -69,7 +67,7 @@ function kmFromKitchen(lat, lng) {
   const x = Math.sin(dLat / 2) ** 2 + Math.cos(KITCHEN.lat * r) * Math.cos(lat * r) * Math.sin(dLng / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(x));
 }
-// checkout and EFT: when the customer chose delivery, work out the zone fee here and add it
+// checkout: when the customer chose delivery, work out the zone fee here and add it
 function deliveryFor(body) {
   const d = body && body.delivery;
   if (!d || typeof d !== "object") return {fee: 0};
@@ -105,16 +103,6 @@ async function createCheckout(request, env, h) {
   return json({orderNo, checkoutId: out.id, redirectUrl: out.redirectUrl, total: (cups * price + del.fee) / 100, delivery: del.fee / 100, deliveryUnpriced: Boolean(del.unpriced), mode: mode(env)}, 200, h);
 }
 
-// EFT: gives the order a number and hands back our banking details (kept in Cloudflare settings, not on the website)
-async function createEft(request, env, h) {
-  const bank = {bank: env.BANK_NAME || BANK.bank, accountName: env.BANK_ACCOUNT_NAME || BANK.accountName, accountNumber: env.BANK_ACCOUNT_NUMBER || BANK.accountNumber, branchCode: env.BANK_BRANCH_CODE || BANK.branchCode, accountType: env.BANK_ACCOUNT_TYPE || BANK.accountType};
-  if (!bank.bank || !bank.accountNumber || !bank.branchCode) return json({error: "EFT is not set up yet. Please pay by card, or WhatsApp us."}, 503, h);
-  const r = await readCups(request, env, h); if (r.err) return r.err;
-  const del = deliveryFor(r.body);
-  if (del.unpriced) return json({error: "This address is too far for our delivery. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
-  return json({orderNo: orderNumber(), total: (r.cups * r.price + del.fee) / 100, delivery: del.fee / 100, deliveryUnpriced: Boolean(del.unpriced), items: r.lines, bank}, 200, h);
-}
-
 async function checkStatus(url, env, h) {
   const id = url.searchParams.get("id") || "";
   if (!/^ch_[A-Za-z0-9]+$/.test(id)) return json({error: "Bad checkout id"}, 400, h);
@@ -130,10 +118,6 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: h});
     if (url.pathname === "/" && request.method === "GET")
       return new Response(`Fiori checkout is running (${mode(env)} mode). Delivery: flat fees by zone.`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
-    if (url.pathname === "/eft" && request.method === "POST") {
-      if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);
-      return createEft(request, env, h);
-    }
     if (!env.YOCO_SECRET_KEY) return json({error: "Checkout is not set up yet"}, 503, h);
     if (url.pathname === "/checkout" && request.method === "POST") {
       if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);   // only the Fiori website may start payments
