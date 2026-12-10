@@ -21,7 +21,7 @@ const BANK = {bank: "FNB (First National Bank)", accountName: "", accountNumber:
 
 // Delivery zones: up to this many km in a straight line from the kitchen, this fee in rand. Keep in step with ZONES in the website's app.js.
 const KITCHEN = {lat: -34.0486091, lng: 18.4470313};   // 18 Midwood Ave, Bergvliet
-const ZONES = [[4, 45], [8, 85], [12, 95], [23, 185]];   // we deliver up to 23 km; further is too far
+const ZONES = [[4, 45], [8, 85], [12, 95], [24, 185], [35, 270]];   // we deliver up to 35 km; further is too far
 
 const mode = (env) => (env.YOCO_SECRET_KEY || "").startsWith("sk_live_") ? "live" : (env.YOCO_SECRET_KEY ? "test" : "no key");
 
