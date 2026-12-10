@@ -4,7 +4,7 @@
   const CHECKOUT_URL = "https://fiori-checkout.cpt-489.workers.dev";   // the Cloudflare checkout service, e.g. https://fiori-checkout.<name>.workers.dev, once it is set up
   /* flavour reviews land in the "Flavour reviews" tab of the Responses sheet in the Fiori Drive, through a small Google Apps Script web app.
      Paste its /exec address here once it's deployed; until then, feedback is emailed to us instead. */
-  const FEEDBACK_SHEET_URL = "";
+  const FEEDBACK_SHEET_URL = "https://script.google.com/macros/s/AKfycbzttuCjkqaqygTF567Q-MYDLlpSKNjB7fJdx4CeIONWC6O5xzANMaF87eucBRp3vYKJ/exec";
   /* Google address suggestions (Places API, New). A browser key, locked in Google Cloud to fiori-gelato.co.za and to the Places API.
      Until it's filled in, the address box uses the free OpenStreetMap search instead. */
   const GOOGLE_PLACES_KEY = "AIzaSyBKiahcLK8UdYRU5whdjZYatgp0PlmBshk";
@@ -368,10 +368,6 @@
           }
           $("#paidWa").href = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(pending.chat || done);
           Object.keys(cups).forEach((k) => delete cups[k]); render();
-          if (CONTACT.liveHosts.includes(location.hostname) && !localStorage.getItem("fiori-sent-" + paidNo)) {
-            fetch(CONTACT.endpoint, {method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify({_subject: `Paid order ${paidNo}`, _template: "table", _captcha: "false", order: done, ...(pending.wa ? {"Send the customer their confirmation on WhatsApp": pending.wa} : {})})}).catch(() => {});
-            try { localStorage.setItem("fiori-sent-" + paidNo, "1"); } catch (_) {}
-          }
           try { localStorage.removeItem("fiori-pending"); } catch (_) {}
           band.focus({preventScroll: true}); buzz(30);
         } else if (++tries < 6) setTimeout(check, 2500);
@@ -470,7 +466,7 @@
       const i = ZONES.findIndex(([max]) => delKm <= max);
       if (i < 0) {
         delState = "far"; delNote.classList.add("del-note--far");
-        const wa = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(`Hi Fiori, I’d like to order but my address is outside your delivery area: ${addr.value.trim()}`);
+        const wa = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(`Hi, Fiori.\n\nI’d like to order, but my address is outside your delivery area:\n- ${addr.value.trim()}`);
         delNote.innerHTML = `This address is too far for our delivery. You’re welcome to place a collection order and arrange your own courier, or <a href="${wa}" target="_blank" rel="noopener">chat with us on WhatsApp</a> and we’ll help find the best way to get it delivered to you.`;
         render(); return;
       }
@@ -607,7 +603,9 @@
       const o = collect("Card (Yoco)"); if (!o) return;
       if (!live) { say("This is the preview, so Pay can’t open Yoco from here. On fiori-gelato.co.za it takes you to Yoco’s secure payment page."); return; }
       send.disabled = true; send.textContent = "Opening secure checkout";
-      api("/checkout", {items: o.items, returnTo: location.href, name: fullName(), delivery: o.delivery})
+      api("/checkout", {items: o.items, returnTo: location.href, name: fullName(), delivery: o.delivery,
+        /* the full order for our email (sent by the checkout service once Yoco confirms the payment); {ORDER} becomes the order number */
+        order: {text: o.body("{ORDER}").replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)"), confirm: o.confirm("{ORDER}", "Payment complete (card)"), name: fullName(), phone: o.ph, email: o.em, how: o.delivery ? "Delivery" : "Collection"}})
         .then((j) => {
           if (!j.redirectUrl) throw new Error("failed");
           try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), chat: o.chat(j.orderNo, "Paid by card (Yoco)"), confirm: o.confirm(j.orderNo, "Payment complete (card)"), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, "Payment complete (card)"))})); } catch (_) {}
