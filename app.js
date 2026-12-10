@@ -361,6 +361,7 @@
             box.textContent = "";
             pending.confirm.replace(/FIO-(\d+)-(\d+)/g, "FIO\u2011$1\u2011$2").split("\n").forEach((line) => {
               const p = document.createElement("p"); if (!line.trim()) p.className = "gap";
+              if (/^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(line)) { const a = document.createElement("a"); a.href = line; a.target = "_blank"; a.rel = "noopener"; a.textContent = "View on Google Maps"; p.append(a); box.append(p); return; }
               line.split(/(\*[^*]+\*)/).forEach((part) => { if (!part) return; if (/^\*[^*]+\*$/.test(part)) { const b = document.createElement("strong"); b.textContent = part.slice(1, -1); p.append(b); } else p.append(part); });
               box.append(p);
             });
@@ -570,7 +571,7 @@
       const confirm = (no, payLines) => [
         `Hi, ${first}.`, `Thanks for your Fiori order ${no}.`, "",
         ...chosen.map((r) => `• ${cups[r.dataset.id]} x ${product(r)}`), "",
-        ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`] : ["*Collection address:*", `${PICKUP}.`]), "",
+        ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`, ...(addrSpot ? [`https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : ["*Collection address:*", `${PICKUP}.`]), "",
         "*Preferred date and time:*", `${dayLine}.`, `${cal.slot()}.`, "[We’ll confirm the exact time with you soon.]", "",
         `${delivering && delFee ? "Total (with delivery)" : "Total"}: ${money(grand(c))}`, payLines, "",
         "Thanks", "-Fiori Gelato 🔹"].join("\n");
