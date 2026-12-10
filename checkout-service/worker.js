@@ -2,6 +2,11 @@
   Fiori checkout service (Cloudflare Worker)
   - POST /checkout  : checks the cups, works out the total itself, and asks Yoco for a secure payment page
   - GET  /status    : asks Yoco whether a payment went through, so the website can show "paid"
+  - POST /yoco-webhook : Yoco tells us a payment went through; we check it with Yoco ourselves, then the order email goes out
+  - /admin/register-webhook?key=… : one-time setup, registers /yoco-webhook with Yoco (redo after switching to the live key)
+  Orders: when someone presses Pay, the full order goes to Fiori's Google Apps Script (ORDERS_URL, with ORDERS_SECRET) and is kept
+  in the "Orders" tab as "Awaiting payment". When Yoco confirms the payment, the script marks it paid and emails cpt@fiori-gelato.co.za
+  with the order and the one-tap WhatsApp confirmation link. This no longer depends on the customer coming back to the website.
   - GET  /          : a simple health check (shows test or live mode, never the key)
   The Yoco secret key lives only in Cloudflare, as the secret YOCO_SECRET_KEY. It is never in this file.
   Delivery is a flat fee by zone (straight-line distance from our Bergvliet kitchen to the pin of the chosen address).
@@ -78,7 +83,25 @@ function deliveryFor(body) {
   return {fee: ZONES[i][1] * 100, zone: i + 1, km};
 }
 
-async function createCheckout(request, env, h) {
+// ---------- Order emails (through Fiori's Google Apps Script) ----------
+async function notify(env, data) {
+  if (!env.ORDERS_URL || !env.ORDERS_SECRET) return false;
+  try {
+    const res = await fetch(env.ORDERS_URL, {method: "POST", redirect: "follow", headers: {"Content-Type": "application/json"}, body: JSON.stringify({secret: env.ORDERS_SECRET, ...data})});
+    return res.ok;
+  } catch (_) { return false; }
+}
+const clip = (v, max) => String(v || "").slice(0, max);
+function orderFor(body, orderNo) {   // the website sends the order written out, with {ORDER} where the number goes
+  const o = body && body.order && typeof body.order === "object" ? body.order : {};
+  const fill = (t, max) => clip(t, max).split("{ORDER}").join(orderNo);
+  const digits = clip(o.phone, 30).replace(/\D/g, "");
+  const confirm = fill(o.confirm, 3000);
+  return {text: fill(o.text, 4000), confirm, chat: fill(o.chat, 3000), name: clip(o.name, 80), phone: clip(o.phone, 30), email: clip(o.email, 120), how: clip(o.how, 80),
+    wa: digits && confirm ? `https://wa.me/${digits}?text=${encodeURIComponent(confirm)}` : ""};
+}
+
+async function createCheckout(request, env, h, ctx) {
   const r = await readCups(request, env, h); if (r.err) return r.err;
   const {body, cups, lines, price} = r;
   const del = deliveryFor(body);
@@ -100,6 +123,8 @@ async function createCheckout(request, env, h) {
   });
   const out = await res.json().catch(() => ({}));
   if (!res.ok || !out.redirectUrl) return json({error: "Yoco could not start the payment. Please try again, or WhatsApp us."}, 502, h);
+  const total = (cups * price + del.fee) / 100;
+  ctx.waitUntil(notify(env, {type: "order-pending", orderNo, checkoutId: out.id, total, items: lines.join(", "), delivery: del.fee / 100, mode: mode(env), ...orderFor(body, orderNo)}));
   return json({orderNo, checkoutId: out.id, redirectUrl: out.redirectUrl, total: (cups * price + del.fee) / 100, delivery: del.fee / 100, deliveryUnpriced: Boolean(del.unpriced), mode: mode(env)}, 200, h);
 }
 
@@ -112,18 +137,44 @@ async function checkStatus(url, env, h) {
   return json({status: out.status, paid: out.status === "completed", orderNo: out.metadata && out.metadata.orderNo, mode: mode(env)}, 200, h);
 }
 
+// Yoco says a payment went through: never trust the message itself, ask Yoco about that checkout with our own key
+async function yocoWebhook(request, env, ctx) {
+  let ev; try { ev = await request.json(); } catch (_) { return new Response("bad", {status: 400}); }
+  if (!ev || ev.type !== "payment.succeeded") return new Response("ok");
+  const id = ev.payload && ev.payload.metadata && ev.payload.metadata.checkoutId;
+  if (!/^ch_[A-Za-z0-9]+$/.test(String(id || ""))) return new Response("ok");
+  const res = await fetch(`${YOCO}/${id}`, {headers: {"Authorization": `Bearer ${env.YOCO_SECRET_KEY}`}});
+  const co = await res.json().catch(() => ({}));
+  if (!res.ok || co.status !== "completed") return new Response("not completed", {status: 202});
+  const m = co.metadata || {};
+  const sent = await notify(env, {type: "order-paid", orderNo: m.orderNo || "", checkoutId: id, total: (Number(co.amount) || 0) / 100, items: m.items || "", delivery: m.delivery || "", mode: mode(env)});
+  return sent ? new Response("ok") : new Response("could not record", {status: 500});   // a 500 makes Yoco try again later
+}
+async function registerWebhook(url, env) {
+  if (!env.ORDERS_SECRET || url.searchParams.get("key") !== env.ORDERS_SECRET) return json({error: "Not allowed"}, 403, {});
+  const target = `${url.origin}/yoco-webhook`, auth = {"Authorization": `Bearer ${env.YOCO_SECRET_KEY}`, "Content-Type": "application/json"};
+  const list = await fetch("https://payments.yoco.com/api/webhooks", {headers: auth}).then((r) => r.json()).catch(() => null);
+  const have = list && (list.subscriptions || list.webhooks || list.data || (Array.isArray(list) ? list : []));
+  if (Array.isArray(have) && have.some((w) => w && w.url === target)) return json({ok: true, already: true, url: target, mode: mode(env)}, 200, {});
+  const res = await fetch("https://payments.yoco.com/api/webhooks", {method: "POST", headers: auth, body: JSON.stringify({name: "fiori-orders", url: target})});
+  const out = await res.json().catch(() => ({}));
+  return json(res.ok ? {ok: true, id: out.id, url: out.url || target, mode: mode(env)} : {ok: false, status: res.status, error: out.description || out.message || "Yoco refused"}, res.ok ? 200 : 502, {});   // the signing secret is never shown
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url), h = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: h});
     if (url.pathname === "/" && request.method === "GET")
-      return new Response(`Fiori checkout is running (${mode(env)} mode). Delivery: flat fees by zone.`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
+      return new Response(`Fiori checkout is running (${mode(env)} mode). Delivery: flat fees by zone. Order emails: ${env.ORDERS_URL && env.ORDERS_SECRET ? "on" : "not set up"}.`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
     if (!env.YOCO_SECRET_KEY) return json({error: "Checkout is not set up yet"}, 503, h);
     if (url.pathname === "/checkout" && request.method === "POST") {
       if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);   // only the Fiori website may start payments
-      return createCheckout(request, env, h);
+      return createCheckout(request, env, h, ctx);
     }
     if (url.pathname === "/status" && request.method === "GET") return checkStatus(url, env, h);
+    if (url.pathname === "/yoco-webhook" && request.method === "POST") return yocoWebhook(request, env, ctx);
+    if (url.pathname === "/admin/register-webhook") return registerWebhook(url, env);
     return json({error: "Not found"}, 404, h);
   },
 };
