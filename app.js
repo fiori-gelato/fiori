@@ -571,10 +571,10 @@
       send.disabled = true; send.textContent = "Opening secure checkout";
       api("/checkout", {items: o.items, returnTo: location.href, name: fullName(), delivery: o.delivery,
         /* the full order for our email (sent by the checkout service once Yoco confirms the payment); {ORDER} becomes the order number */
-        order: {text: o.body("{ORDER}").replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)"), confirm: o.confirm("{ORDER}", "Payment complete (card)"), name: fullName(), phone: o.ph, email: o.em, how: o.delivery ? "Delivery" : "Collection"}})
+        order: {text: o.body("{ORDER}").replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)"), confirm: o.confirm("{ORDER}", "Payment complete"), name: fullName(), phone: o.ph, email: o.em, how: o.delivery ? "Delivery" : "Collection"}})
         .then((j) => {
           if (!j.redirectUrl) throw new Error("failed");
-          try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), chat: o.chat(j.orderNo, "Paid by card (Yoco)"), confirm: o.confirm(j.orderNo, "Payment complete (card)"), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, "Payment complete (card)"))})); } catch (_) {}
+          try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), chat: o.chat(j.orderNo, "Paid by card (Yoco)"), confirm: o.confirm(j.orderNo, "Payment complete"), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, "Payment complete"))})); } catch (_) {}
           if (window.self !== window.top) window.open(j.redirectUrl, "_blank"); else location.assign(j.redirectUrl);
         })
         .catch((err) => { say(!live && err instanceof TypeError ? "Preview only: card payments open on the live site." : (err.message && err.message !== "failed" ? err.message : "We couldn’t open the payment page. Please try again, or pay by EFT.")); })
