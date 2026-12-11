@@ -283,10 +283,18 @@
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !big.hidden) closeBig(); });
     }
     const syncSend = () => { send.textContent = count() >= MIN_CUPS ? `Pay ${money(grand(count()))}` : "Pay"; };
+    /* stock: the checkout service says which flavours are out (never the counts). Those can't be added and say "Out of stock". */
+    const markOut = (flavour) => {
+      const r = rows.find((x) => x.dataset.name === flavour); if (!r || r.classList.contains("cup--out")) return;
+      r.classList.add("cup--out"); delete cups[r.dataset.id];
+      const tag = document.createElement("em"); tag.className = "cup-out"; tag.textContent = "Out of stock"; $(".cup-name", r).append(tag);
+      $(".plus", r).setAttribute("aria-label", `${r.dataset.name} is out of stock`);
+    };
+    if (CHECKOUT_URL) fetch(CHECKOUT_URL.replace(/\/$/, "") + "/stock").then((r) => r.json()).then((j) => { (j.soldOut || []).forEach(markOut); render(); }).catch(() => {});
     const render = (changed) => {
       rows.forEach((r) => {
         const n = cups[r.dataset.id] || 0, out = $("output", r);
-        $(".minus", r).disabled = n === 0;
+        $(".minus", r).disabled = n === 0; $(".plus", r).disabled = r.classList.contains("cup--out");
         if (out.textContent !== String(n)) { out.textContent = n; if (r.dataset.id === changed && !reduce) { out.classList.remove("pop"); void out.offsetWidth; out.classList.add("pop"); } }
       });
       const c = count();
@@ -559,7 +567,7 @@
     const PICKUP = "18 Midwood Avenue, Bergvliet, Cape Town, 7945";   // shared only in the customer’s WhatsApp confirmation
     const waTo = (ph, text) => `https://wa.me/${String(ph).replace(/\D/g, "")}?text=` + encodeURIComponent(text);
     const api = (path, data) => fetch(CHECKOUT_URL.replace(/\/$/, "") + path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined})
-      .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "failed"); return j; }));
+      .then((r) => r.json().then((j) => { if (!r.ok) { const e = new Error(j.error || "failed"); e.data = j; throw e; } return j; }));
     const live = CONTACT.liveHosts.includes(location.hostname);
     const tell = (data) => { if (live) fetch(CONTACT.endpoint, {method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify({_captcha: "false", _template: "table", ...data})}).catch(() => {}); };
 
@@ -577,7 +585,10 @@
           try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), chat: o.chat(j.orderNo, "Paid by card (Yoco)"), confirm: o.confirm(j.orderNo, "Payment complete"), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, "Payment complete"))})); } catch (_) {}
           if (window.self !== window.top) window.open(j.redirectUrl, "_blank"); else location.assign(j.redirectUrl);
         })
-        .catch((err) => { say(!live && err instanceof TypeError ? "Preview only: card payments open on the live site." : (err.message && err.message !== "failed" ? err.message : "We couldn’t open the payment page. Please try again, or pay by EFT.")); })
+        .catch((err) => {
+          if (err.data && err.data.soldOut) { markOut(err.data.soldOut); render(); }
+          say(!live && err instanceof TypeError ? "Preview only: card payments open on the live site." : (err.message && err.message !== "failed" ? err.message : "We couldn’t open the payment page. Please try again, or WhatsApp us."));
+        })
         .then(() => { send.disabled = false; syncSend(); });
     });
 

@@ -7,6 +7,7 @@
   Orders: when someone presses Pay, the full order goes to Fiori's Google Apps Script (ORDERS_URL, with ORDERS_SECRET) and is kept
   in the "Orders" tab as "Awaiting payment". When Yoco confirms the payment, the script marks it paid and emails cpt@fiori-gelato.co.za
   with the order and the one-tap WhatsApp confirmation link. This no longer depends on the customer coming back to the website.
+  - GET  /stock     : which flavours are out of stock (names only; the counts stay private in the "Stock" tab of the Responses sheet)
   - GET  /          : a simple health check (shows test or live mode, never the key)
   The Yoco secret key lives only in Cloudflare, as the secret YOCO_SECRET_KEY. It is never in this file.
   Delivery is a flat fee by zone (straight-line distance from our Bergvliet kitchen to the pin of the chosen address).
@@ -101,9 +102,37 @@ function orderFor(body, orderNo) {   // the website sends the order written out,
     wa: digits && confirm ? `https://wa.me/${digits}?text=${encodeURIComponent(confirm)}` : ""};
 }
 
+// ---------- Stock (kept in the "Stock" tab of the Responses sheet, through the same Apps Script) ----------
+const skey = (n) => String(n || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
+async function stockCounts(env) {   // {flavour: cups}, or null if the sheet can't be reached (then nothing is blocked)
+  if (!env.ORDERS_URL || !env.ORDERS_SECRET) return null;
+  try {
+    const res = await fetch(env.ORDERS_URL, {method: "POST", redirect: "follow", headers: {"Content-Type": "application/json"}, body: JSON.stringify({secret: env.ORDERS_SECRET, type: "stock-get"})});
+    const out = await res.json();
+    return out && out.ok && out.stock && typeof out.stock === "object" ? out.stock : null;
+  } catch (_) { return null; }
+}
+async function soldOut(env, ctx) {   // cached for a minute so the order page stays quick
+  const cache = caches.default, ck = new Request("https://fiori-checkout.internal/stock-v1");
+  const hit = await cache.match(ck); if (hit) return hit.json();
+  const st = await stockCounts(env);
+  const out = {soldOut: st ? Object.keys(st).filter((k) => Number(st[k]) <= 0) : []};
+  ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(out), {headers: {"Content-Type": "application/json", "Cache-Control": "max-age=60"}})));
+  return out;
+}
+
 async function createCheckout(request, env, h, ctx) {
   const r = await readCups(request, env, h); if (r.err) return r.err;
   const {body, cups, lines, price} = r;
+  const st = await stockCounts(env);   // fresh count at payment time
+  if (st) {
+    const have = {}; Object.keys(st).forEach((k) => { have[skey(k)] = Number(st[k]) || 0; });
+    for (const [name, q] of Object.entries(body.items || {})) {
+      const left = have[skey(name)];
+      if (Number(q) > 0 && left !== undefined && Number(q) > left)
+        return json({error: left <= 0 ? `Sorry, ${name} is out of stock. Please choose another flavour.` : `Sorry, we don’t have enough ${name} for that order. Please choose fewer, or another flavour.`, soldOut: left <= 0 ? name : ""}, 409, h);
+    }
+  }
   const del = deliveryFor(body);
   if (del.unpriced) return json({error: "This address is too far for our delivery service. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
   const site = (env.SITE_URL || LIVE_ORIGINS[0]).replace(/\/$/, "");
@@ -166,13 +195,14 @@ export default {
     const url = new URL(request.url), h = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: h});
     if (url.pathname === "/" && request.method === "GET")
-      return new Response(`Fiori checkout is running (${mode(env)} mode). Delivery: flat fees by zone. Order emails: ${env.ORDERS_URL && env.ORDERS_SECRET ? "on" : "not set up"}.`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
+      return new Response(`Fiori checkout is running (${mode(env)} mode). Delivery: flat fees by zone. Order emails and stock: ${env.ORDERS_URL && env.ORDERS_SECRET ? "on" : "not set up"}.`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
     if (!env.YOCO_SECRET_KEY) return json({error: "Checkout is not set up yet"}, 503, h);
     if (url.pathname === "/checkout" && request.method === "POST") {
       if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);   // only the Fiori website may start payments
       return createCheckout(request, env, h, ctx);
     }
     if (url.pathname === "/status" && request.method === "GET") return checkStatus(url, env, h);
+    if (url.pathname === "/stock" && request.method === "GET") return json(await soldOut(env, ctx), 200, h);
     if (url.pathname === "/yoco-webhook" && request.method === "POST") return yocoWebhook(request, env, ctx);
     if (url.pathname === "/admin/register-webhook") return registerWebhook(url, env);
     return json({error: "Not found"}, 404, h);

@@ -298,6 +298,8 @@ button{font:inherit;color:inherit}
 .cup + .cup{border-top:1px solid color-mix(in srgb,var(--latte) 90%,var(--gold))}
 .cup-name{font:400 clamp(21px,2.6vw,26px)/1.15 var(--serif);min-width:0}
 .cup-name em{display:block;font-size:16px;color:var(--ink-soft)}
+.cup--out .cup-name{color:var(--ink-soft)}
+.cup-name .cup-out{color:var(--terracotta)}
 .stepper{display:inline-flex;align-items:center;flex:0 0 auto;height:44px;border-radius:var(--r-pill);background:var(--frame);font:500 15px/1 var(--sans)}
 .stepper button{appearance:none;width:44px;height:44px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--deep-blue);cursor:pointer;display:grid;place-items:center;transition:background-color .2s var(--out),transform .12s var(--out)}
 .stepper button:active{transform:scale(.9)}
