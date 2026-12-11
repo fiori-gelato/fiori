@@ -143,6 +143,9 @@ export interface Recipe {
   outputUnits: number;
   /** What one of those units is called — "120ml cup", "1L tub". */
   unitType?: string;
+  /** The row this flavour is in the website's stock sheet, when its name
+   *  there differs from the name here. Left unset, the name is used. */
+  sheetFlavour?: string;
   ingredients: RecipeIngredient[];
   notes: string;
   createdAt: ISODate;
@@ -401,6 +404,22 @@ export interface DocLink {
 }
 
 /**
+ * A change to the website's cup count that has not reached the sheet yet.
+ *
+ * A sale recorded at a market with no signal still has to come off the
+ * count, so it waits here until the sheet can be reached. Each one carries
+ * what it is for, so the log on the sheet reads the same either way.
+ */
+export interface PendingStockWrite {
+  id: ID;
+  at: string;
+  flavour: string;
+  /** Negative sells, positive adds. */
+  delta: number;
+  why: string;
+}
+
+/**
  * Something owed to someone, or owed by them.
  *
  * Separate from the planner, which is dated work of your own. A follow-up
@@ -439,6 +458,10 @@ export interface Settings {
   /** Set once the admin passphrase has been configured. */
   adminHash?: string;
   lastBackupAt?: string;
+  /** The website's stock sheet, and whether Fiori OS posts to it. */
+  stockSheetId?: string;
+  stockSheetLinked?: boolean;
+  lastStockSyncAt?: string;
   /** Linked Google Drive folder for business documents. */
   driveFolderUrl?: string;
   driveFolderId?: string;
@@ -482,6 +505,8 @@ export interface Vault {
   plan: PlanItem[];
   /** Things owed to or by someone, with a date and a state. */
   followUps: FollowUp[];
+  /** Cup-count changes still to be posted to the website's sheet. */
+  pendingStock: PendingStockWrite[];
   docs: DocLink[];
   /** Categories the user has added beyond the built-in set. */
   docCategories: DocCategoryDef[];

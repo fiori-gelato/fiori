@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { asset } from "@/lib/site";
 import { useVault } from "./VaultProvider";
+import { useWebsiteStock } from "./useWebsiteStock";
 import { Modal } from "./ui";
 
 import Dashboard from "./modules/Dashboard";
@@ -67,6 +68,10 @@ const TITLES: Record<ModuleKey, string> = {
 
 export default function Shell() {
   const { vault, update, saving } = useVault();
+  /* Held here rather than on a screen so a cup count queued while recording
+     a sale goes out straight away, instead of waiting for someone to open
+     the stock list. Instances elsewhere share one flush between them. */
+  useWebsiteStock();
   const [module, setModule] = useState<ModuleKey>("dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);

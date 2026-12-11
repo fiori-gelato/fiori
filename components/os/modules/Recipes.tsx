@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { Beaker, FileDown, GitBranch, Lock, Plus, Trash2 } from "lucide-react";
 import { useVault } from "../VaultProvider";
+import { sheetReady, useWebsiteStock } from "../useWebsiteStock";
 import { Card, Chip, Empty, Field, Modal, SectionTitle } from "../ui";
 import { forkRecipe, recordTrial } from "@/lib/os/actions";
 import {
@@ -163,6 +164,8 @@ function RecipeEditor({
   const [trialNote, setTrialNote] = useState("");
   const unitListId = useId();
   const ingredientListId = useId();
+  const sheetListId = useId();
+  const { rows: sheetRows } = useWebsiteStock();
   if (!vault) return null;
 
   const locked = !!recipe.lockedAt;
@@ -298,6 +301,26 @@ function RecipeEditor({
         <p className="os-small os-muted" style={{ margin: "-4px 0 0" }}>
           Type a unit once and it is offered on every flavour after this one.
         </p>
+
+        {sheetReady(vault) && (
+          <Field label="Name on the website's stock sheet (only if it differs)">
+            <input
+              className="os-input"
+              list={sheetListId}
+              value={recipe.sheetFlavour ?? ""}
+              placeholder={recipe.name || "Same as the name above"}
+              disabled={locked}
+              onChange={(e) =>
+                set((r) => void (r.sheetFlavour = e.target.value || undefined))
+              }
+            />
+          </Field>
+        )}
+        <datalist id={sheetListId}>
+          {(sheetRows ?? []).map((r) => (
+            <option key={r.row} value={r.flavour} />
+          ))}
+        </datalist>
 
         <SectionTitle>Ingredients</SectionTitle>
         {recipe.ingredients.map((line, idx) => {

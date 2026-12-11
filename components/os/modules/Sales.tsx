@@ -11,6 +11,12 @@ import {
   Users,
 } from "lucide-react";
 import { useVault } from "../VaultProvider";
+import {
+  queueStockChange,
+  sheetNameFor,
+  sheetReady,
+  useWebsiteStock,
+} from "../useWebsiteStock";
 import { Bars, Card, Chip, Empty, Field, Modal, SectionTitle } from "../ui";
 import { postSale, unpostSale } from "@/lib/os/actions";
 import {
@@ -225,6 +231,18 @@ export default function Sales() {
                                     update((d) => {
                                       const t = d.sales.find((x) => x.id === s.id);
                                       if (t) unpostSale(d, t);
+                                      if (sheetReady(d)) {
+                                        for (const l of s.lines) {
+                                          if (!l.fromStock) continue;
+                                          const name = sheetNameFor(d, l.recipeId, l.description);
+                                          if (name)
+                                            queueStockChange(d, {
+                                              flavour: name,
+                                              delta: l.qty,
+                                              why: "Sale deleted",
+                                            });
+                                        }
+                                      }
                                       d.sales = d.sales.filter((x) => x.id !== s.id);
                                     });
                                     setConfirmDelete(null);
@@ -409,6 +427,7 @@ function SaleForm({ sale, onClose }: { sale?: Sale; onClose: () => void }) {
      is part of what is being changed. */
   const [details, setDetails] = useState(editing);
   const flavourListId = useId();
+  const { stockFor } = useWebsiteStock();
   /* A new sale opens with one empty line ready, so it is four fields and a
      save rather than a click to begin. An edit opens with its own lines.
      Each kept its cost from the day it was sold: where that still matches
@@ -444,6 +463,7 @@ function SaleForm({ sale, onClose }: { sale?: Sale; onClose: () => void }) {
   const finished = vault.inventory.filter((i) => i.category === "finished" && !i.archived);
   const flavours = vault.recipes.filter((r) => r.stage !== "archived");
   const packs = vault.packaging.filter((p) => !p.archived);
+  const linked = sheetReady(vault);
 
   /** What the line costs each: the worked-out figure, unless one was typed. */
   function costEach(l: Draft): number {
@@ -509,6 +529,27 @@ function SaleForm({ sale, onClose }: { sale?: Sale; onClose: () => void }) {
         d.sales.push(next);
       }
       postSale(d, d.sales.find((x) => x.id === next.id)!);
+
+      /* The website sells from the same freezer, so a line taken out of it
+         comes off the sheet's count too. A line made fresh for the order
+         never touched those cups and is left alone.
+
+         An edit reverses what the old version took before the new one is
+         applied, so changing a quantity does not count twice. */
+      if (linked) {
+        if (sale) {
+          for (const l of sale.lines) {
+            if (!l.fromStock) continue;
+            const name = sheetNameFor(d, l.recipeId, l.description);
+            if (name) queueStockChange(d, { flavour: name, delta: l.qty, why: "Sale edited" });
+          }
+        }
+        for (const l of next.lines) {
+          if (!l.fromStock) continue;
+          const name = sheetNameFor(d, l.recipeId, l.description);
+          if (name) queueStockChange(d, { flavour: name, delta: -l.qty, why: `Sold ${l.qty}` });
+        }
+      }
     });
     onClose();
   }
@@ -676,6 +717,27 @@ function SaleForm({ sale, onClose }: { sale?: Sale; onClose: () => void }) {
                   {" "}
                   — leave it off if you made it fresh for the order.
                 </span>
+                {linked &&
+                  (() => {
+                    const name = sheetNameFor(
+                      vault,
+                      l.recipeId,
+                      l.description
+                    );
+                    const onSheet = stockFor(name);
+                    if (!onSheet) return null;
+                    return (
+                      <span
+                        className="os-muted"
+                        style={{ display: "block", marginTop: 2 }}
+                      >
+                        Website has {onSheet.cups} cups of {onSheet.flavour}
+                        {l.fromStock
+                          ? ` — this takes ${l.qty} off`
+                          : " — nothing comes off it"}
+                      </span>
+                    );
+                  })()}
               </span>
             </label>
             {l.fromStock && (

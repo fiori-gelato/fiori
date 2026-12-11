@@ -4,14 +4,19 @@ import { useRef, useState } from "react";
 import Packaging from "./Packaging";
 import {
   Download,
+  ExternalLink,
+  Globe,
   History,
   MinusCircle,
   Pencil,
   Plus,
+  RefreshCw,
   ShoppingCart,
   Trash2,
 } from "lucide-react";
 import { useVault } from "../VaultProvider";
+import { useWebsiteStock } from "../useWebsiteStock";
+import { sheetUrl } from "@/lib/os/sheets";
 import { Card, Chip, Empty, Field, Modal, SectionTitle } from "../ui";
 import {
   postPurchase,
@@ -129,6 +134,7 @@ export default function Inventory() {
 
       {tab === "stock" && (
         <>
+          <WebsiteStock />
           <div className="os-grid os-grid--3">
             <Card>
               <div className="os-stat-label">Stock value</div>
@@ -935,5 +941,106 @@ function PurchaseForm({
           : `Saving raises stock, re-averages the unit cost used by recipes, and posts ${ZAR(total)} to Finance.`}
       </p>
     </Modal>
+  );
+}
+
+
+/**
+ * The cup count the website sells against.
+ *
+ * This is not a copy. The figures are read from the sheet each time, and
+ * Fiori OS posts its own sales and batches back to the same rows, so the
+ * shop and the kitchen are looking at one number.
+ */
+function WebsiteStock() {
+  const { vault } = useVault();
+  const { rows, state, message, refresh, pendingCount, ready } = useWebsiteStock();
+  if (!vault) return null;
+
+  if (!ready) {
+    return (
+      <Card pad>
+        <div className="os-flex">
+          <Globe size={16} />
+          <strong>Website stock</strong>
+          <span className="os-small os-muted">
+            Not linked yet — set it up under Settings and the live cup count
+            per flavour shows here.
+          </span>
+        </div>
+      </Card>
+    );
+  }
+
+  const synced = vault.settings.lastStockSyncAt
+    ? new Date(vault.settings.lastStockSyncAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
+
+  return (
+    <Card pad>
+      <div className="os-flex" style={{ marginBottom: 12 }}>
+        <Globe size={16} />
+        <strong>Website stock</strong>
+        <span className="os-small os-muted">
+          Live from the sheet{synced ? ` · read at ${synced}` : ""}
+          {pendingCount > 0 && ` · ${pendingCount} change${pendingCount === 1 ? "" : "s"} waiting to go out`}
+        </span>
+        <a
+          className="os-btn os-btn--ghost os-btn--sm"
+          href={sheetUrl(vault.settings.stockSheetId!)}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          <ExternalLink size={13} /> Open sheet
+        </a>
+        <button
+          className="os-btn os-btn--ghost os-btn--sm"
+          onClick={() => void refresh()}
+          disabled={state === "working"}
+        >
+          <RefreshCw size={13} /> {state === "working" ? "Reading…" : "Refresh"}
+        </button>
+      </div>
+
+      {state === "error" && (
+        <p className="os-small" style={{ color: "var(--os-danger)", margin: "0 0 10px" }}>
+          {message}
+        </p>
+      )}
+      {state !== "error" && message && (
+        <p className="os-small" style={{ color: "var(--os-caramel)", margin: "0 0 10px" }}>
+          {message}
+        </p>
+      )}
+
+      {rows === null ? (
+        <p className="os-small os-muted" style={{ margin: 0 }}>
+          Reading the sheet…
+        </p>
+      ) : (
+        <div className="os-grid os-grid--3">
+          {rows.map((r) => (
+            <div key={r.row}>
+              <div className="os-stat-label">{r.flavour}</div>
+              <div
+                className="os-stat-value"
+                style={{
+                  fontSize: 22,
+                  color: r.cups === 0 ? "var(--os-danger)" : undefined,
+                }}
+              >
+                {r.cups} <span style={{ fontSize: 13, fontWeight: 400 }}>cups</span>
+              </div>
+              <div className="os-stat-sub">
+                {r.cups === 0 ? "Shows as sold out on the website" : r.lastChange}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }

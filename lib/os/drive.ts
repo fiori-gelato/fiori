@@ -15,10 +15,18 @@ import type { Sealed } from "./crypto";
 
 export const VAULT_FILENAME = "batch-os-vault.json";
 
-/** drive.readonly lists the documents folder; drive.file covers our own vault file. */
+/**
+ * drive.readonly lists the documents folder, drive.file covers our own vault
+ * file, and spreadsheets reaches the website's stock sheet.
+ *
+ * Google has no scope for one named spreadsheet that it did not create, so
+ * this one reaches every sheet in whichever account is picked. Worth knowing
+ * before choosing the account at the consent screen.
+ */
 const SCOPES = [
   "https://www.googleapis.com/auth/drive.readonly",
   "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/spreadsheets",
 ].join(" ");
 
 export interface DriveFile {

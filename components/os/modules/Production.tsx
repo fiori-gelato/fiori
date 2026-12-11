@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Factory, Plus, Trash2 } from "lucide-react";
 import { useVault } from "../VaultProvider";
+import { queueStockChange, sheetNameFor, sheetReady } from "../useWebsiteStock";
 import { Card, Chip, Empty, Field, Modal } from "../ui";
 import { postProduction, unpostProduction } from "@/lib/os/actions";
 import { batchesAvailable, recipeCost } from "@/lib/os/calc";
@@ -98,6 +99,15 @@ export default function Production() {
                           update((d) => {
                             const b = d.production.find((x) => x.id === r.id);
                             if (b) unpostProduction(d, b);
+                            if (sheetReady(d) && r.unitsProduced > 0) {
+                              const name = sheetNameFor(d, r.recipeId);
+                              if (name)
+                                queueStockChange(d, {
+                                  flavour: name,
+                                  delta: -r.unitsProduced,
+                                  why: "Batch deleted",
+                                });
+                            }
                             d.production = d.production.filter((x) => x.id !== r.id);
                           })
                         }
@@ -164,6 +174,18 @@ function RunForm({ onClose }: { onClose: () => void }) {
       d.production.push(run);
       const created = d.production.find((x) => x.id === run.id)!;
       postProduction(d, created);
+
+      /* A batch puts cups in the freezer, so the website can sell them. */
+      if (sheetReady(d)) {
+        const name = sheetNameFor(d, run.recipeId);
+        if (name && units > 0) {
+          queueStockChange(d, {
+            flavour: name,
+            delta: units,
+            why: `Batch made, ${units} cups`,
+          });
+        }
+      }
     });
     onClose();
   }

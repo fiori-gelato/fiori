@@ -18,6 +18,7 @@ import {
 import { useVault, CONFIRM_EMAIL } from "../VaultProvider";
 import { Card, Field, SectionTitle } from "../ui";
 import { dateLabel } from "@/lib/os/format";
+import { parseSheetId } from "@/lib/os/sheets";
 import {
   NEEDS_SETUP,
   PROJECT_PAUSED,
@@ -239,6 +240,72 @@ export default function SettingsModule() {
             )}
           </>
         )}
+      </Card>
+
+      <Card pad>
+        <SectionTitle>Website stock</SectionTitle>
+        <p className="os-small os-muted">
+          The cup count the website sells against lives in a Google Sheet, and
+          a paid order takes its cups off by itself. Link it and Fiori OS reads
+          the same count and posts its own sales and batches back, so there is
+          one number rather than two that drift apart.
+        </p>
+        <div className="os-row">
+          <Field label="Sheet id or link">
+            <input
+              className="os-input"
+              value={vault.settings.stockSheetId ?? ""}
+              placeholder="https://docs.google.com/spreadsheets/d/…"
+              onChange={(e) =>
+                update((d) => {
+                  d.settings.stockSheetId = parseSheetId(e.target.value) ?? undefined;
+                })
+              }
+            />
+          </Field>
+          <Field label="Google client ID">
+            <input
+              className="os-input"
+              value={vault.settings.driveClientId ?? ""}
+              placeholder="…apps.googleusercontent.com"
+              onChange={(e) =>
+                update((d) => void (d.settings.driveClientId = e.target.value.trim()))
+              }
+            />
+          </Field>
+        </div>
+        <label className="os-check">
+          <input
+            type="checkbox"
+            checked={!!vault.settings.stockSheetLinked}
+            disabled={!vault.settings.stockSheetId || !vault.settings.driveClientId}
+            onChange={(e) =>
+              update((d) => void (d.settings.stockSheetLinked = e.target.checked))
+            }
+          />
+          <span>
+            Keep the sheet in step
+            <span className="os-small os-muted">
+              {" "}
+              — a sale taken out of the freezer takes its cups off the sheet,
+              and a production batch puts them back on.
+            </span>
+          </span>
+        </label>
+        <p className="os-small os-muted" style={{ marginTop: 10, marginBottom: 0 }}>
+          Signing in asks for permission to your spreadsheets. Google has no
+          way to grant one named sheet it did not create, so pick the account
+          that holds this one and nothing more.
+          {vault.pendingStock.length > 0 && (
+            <>
+              {" "}
+              <strong>
+                {vault.pendingStock.length} change
+                {vault.pendingStock.length === 1 ? "" : "s"} waiting to go out.
+              </strong>
+            </>
+          )}
+        </p>
       </Card>
 
       <Card pad>
