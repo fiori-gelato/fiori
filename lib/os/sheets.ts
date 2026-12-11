@@ -49,9 +49,20 @@ export function sheetUrl(sheetId: string): string {
   return `https://docs.google.com/spreadsheets/d/${sheetId}/edit`;
 }
 
-/** Flavour names are matched loosely, so "  Caramel & Pecan " still lands. */
+/**
+ * Flavour names are matched loosely, so "  Caramel & Pecan " still lands.
+ *
+ * Deliberately the same rule the checkout worker uses on the same names —
+ * case, curly apostrophes and runs of spaces — so a flavour either matches
+ * in both places or neither, and the website and Fiori OS can never
+ * disagree about which row a cup came off.
+ */
 export function normalise(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, " ");
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 async function api<T>(
