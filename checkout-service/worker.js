@@ -105,7 +105,7 @@ async function createCheckout(request, env, h, ctx) {
   const r = await readCups(request, env, h); if (r.err) return r.err;
   const {body, cups, lines, price} = r;
   const del = deliveryFor(body);
-  if (del.unpriced) return json({error: "This address is too far for our delivery. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
+  if (del.unpriced) return json({error: "This address is too far for our delivery service. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
   const site = (env.SITE_URL || LIVE_ORIGINS[0]).replace(/\/$/, "");
   const back = String(body.returnTo || "").startsWith("http") && mode(env) === "test" ? String(body.returnTo).split("?")[0] : `${site}/order.html`;
   const orderNo = orderNumber();

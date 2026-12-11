@@ -112,43 +112,8 @@
     addEventListener("resize", () => { if (innerWidth !== w) measure(); });
     addEventListener("load", measure, {once: true});
     measure();
-    /* sideways by hand too: a horizontal swipe, drag or trackpad swipe moves the page the same amount, so the photos follow the
-       finger 1:1 and scrolling down still works. One page pixel is one track pixel. On release it carries on and settles on a photo. */
-    const pin = $(".mk-pin", sec);
-    const inRange = (y) => y >= top - 2 && y <= top + dist + 2;
-    const clampY = (y) => Math.min(top + dist, Math.max(top, y));
-    pin.addEventListener("wheel", (e) => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !inRange(scrollY)) return;
-      e.preventDefault(); scrollTo({top: clampY(scrollY + e.deltaX), behavior: "instant"});
-    }, {passive: false});
-    let drag = null;
-    pin.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || !inRange(scrollY)) return;
-      drag = {id: e.pointerId, x: e.clientX, y: e.clientY, y0: scrollY, on: false, hist: [[e.timeStamp, e.clientX]]};
-    });
-    pin.addEventListener("pointermove", (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!drag.on) {
-        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }   // a vertical move: leave it to the page
-        drag.on = true; pin.setPointerCapture(e.pointerId); pin.classList.add("is-dragging"); drag.x = e.clientX; return;
-      }
-      drag.hist.push([e.timeStamp, e.clientX]); if (drag.hist.length > 6) drag.hist.shift();
-      scrollTo({top: clampY(drag.y0 - (e.clientX - drag.x)), behavior: "instant"});
-    });
-    const end = (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const d = drag; drag = null; pin.classList.remove("is-dragging");
-      if (!d.on) return;
-      const [t0, x0] = d.hist[0], [t1, x1] = d.hist[d.hist.length - 1], v = t1 > t0 ? (x1 - x0) / (t1 - t0) * 1000 : 0;   // px per second
-      const step = track.children.length > 1 ? track.children[1].offsetLeft - track.children[0].offsetLeft : innerWidth;
-      const projected = scrollY - top - v * 0.998 / (1 - 0.998) / 1000;          // where the flick was heading
-      const settle = Math.min(dist, Math.max(0, Math.round(projected / step) * step));
-      scrollTo({top: top + settle, behavior: "smooth"});
-    };
-    pin.addEventListener("pointerup", end); pin.addEventListener("pointercancel", end);
-    pin.addEventListener("dragstart", (e) => e.preventDefault());
+    /* only scrolling down moves the photos; sideways swipes and drags do nothing here */
+    $(".mk-pin", sec).addEventListener("dragstart", (e) => e.preventDefault());
   })();
 
   /* ---------- flavours: hover a strip (or tap it) and that flavour fills the panel as a close-up swirl, its description over it ---------- */
@@ -468,7 +433,7 @@
       if (i < 0) {
         delState = "far"; delNote.classList.add("del-note--far");
         const wa = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(`Hi, Fiori.\n\nI’d like to order, but my address is outside your delivery area:\n- ${addr.value.trim()}`);
-        delNote.innerHTML = `This address is too far for our delivery. You’re welcome to place a collection order and arrange your own courier, or <a href="${wa}" target="_blank" rel="noopener">chat with us on WhatsApp</a> and we’ll help find the best way to get it delivered to you.`;
+        delNote.innerHTML = `This address is too far for our delivery service. You’re welcome to place a collection order or arrange your own courier. Alternatively, <a href="${wa}" target="_blank" rel="noopener">chat with us on WhatsApp</a> and we’ll help find the best way to get it delivered to you.`;
         render(); return;
       }
       delFee = ZONES[i][1]; delZone = i + 1; delState = "ok";
@@ -547,7 +512,7 @@
       const delivering = $("#howUber").checked;
       if (delivering && addr.value.trim().length < 6) { addr.setAttribute("aria-invalid", "true"); say("Add your delivery address."); addr.focus(); return null; }
       if (delivering && !addrSpot) { addr.setAttribute("aria-invalid", "true"); say("Choose your address from the suggestions, so we can work out the delivery fee."); addr.focus(); return null; }
-      if (delivering && delState === "far") { addr.setAttribute("aria-invalid", "true"); say("This address is too far for our delivery. Choose collection instead, or chat with us on WhatsApp."); addr.focus(); return null; }
+      if (delivering && delState === "far") { addr.setAttribute("aria-invalid", "true"); say("This address is too far for our delivery service. Choose collection instead, or chat with us on WhatsApp."); addr.focus(); return null; }
       let giftText = "";
       if (gift && gift.checked) {
         [gName, gPhone].forEach((i) => i.removeAttribute("aria-invalid"));
@@ -573,7 +538,7 @@
         ...chosen.map((r) => `• ${cups[r.dataset.id]} x ${product(r)}`), "",
         ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`, ...(addrSpot ? [`https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : ["*Collection address:*", `${PICKUP}.`]), "",
         "*Preferred date and time:*", `${dayLine}.`, `${cal.slot()}.`, "[We’ll confirm the exact time with you soon.]", "",
-        `${delivering && delFee ? "Total (with delivery)" : "Total"}: ${money(grand(c))}`, payLines, "",
+        `*${delivering && delFee ? "Total (with delivery)" : "Total"}: ${money(grand(c))}*`, ...(payLines ? [`*${payLines}*`] : []), "",
         "Thanks", "-Fiori Gelato 🔹"].join("\n");
       /* the customer's own WhatsApp to us after paying by card (the "WhatsApp us" button on the thank-you message) */
       const chat = (no, payLine) => [

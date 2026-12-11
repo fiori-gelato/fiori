@@ -191,8 +191,7 @@ button{font:inherit;color:inherit}
 @media (prefers-reduced-motion:no-preference){
   /* the photos sit centred while held, so pull the section up by the empty space above them: the gap under the story then matches the gap above it */
   .js .making{height:calc(100svh + 4 * var(--mk-w) + 3 * var(--mk-gap) + 2 * var(--mk-pad) - 100vw);margin-top:calc(clamp(64px,10vw,128px) - (100svh - var(--mk-h)) / 2)}
-  .js .mk-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;align-items:center;scroll-snap-type:none;touch-action:pan-y;cursor:grab;user-select:none}
-  .js .mk-pin.is-dragging{cursor:grabbing}
+  .js .mk-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;align-items:center;scroll-snap-type:none;touch-action:pan-y;user-select:none}
   .js .mk-track{will-change:transform;transform:translate3d(0,0,0)}
 }
 
