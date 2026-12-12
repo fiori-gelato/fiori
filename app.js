@@ -305,6 +305,7 @@
       total.textContent = c ? `${c} ${c === 1 ? "cup" : "cups"}, ${rand(c)}${isDelivery() && delFee ? ` + delivery ${money(delFee)}` : ""}${voucher ? `\nless voucher ${money(covered(c))}` : ""}` : "No cups yet";
       hint.textContent = c >= MIN_CUPS ? "your flavours, your mix." : "";
       try { localStorage.setItem("fiori-cups", JSON.stringify(cups)); } catch (_) {}
+      if (voucher) { const vm = $("#vMsg"); if (vm) vm.textContent = `Voucher applied: ${VOUCHER_CUPS} cups${isDelivery() ? " and delivery are" : " are"} covered.${c > VOUCHER_CUPS ? "\nAny extra cups are paid by card." : ""}`; }
       if (cartTotal) { cartTotal.textContent = total.textContent; syncCart(); }
       syncSend();
     };
@@ -594,7 +595,6 @@
         vBtn.disabled = true; vMsg.textContent = "Checking your voucher…";
         api("/voucher", {code}).then(() => {
           voucher = code; vIn.value = code; vIn.readOnly = true; vBtn.textContent = "Remove";
-          vMsg.textContent = `Voucher applied: ${VOUCHER_CUPS} cups and delivery are covered.\nAny extra cups are paid by card.`;
           const del = $("#howUber"); if (del && !del.checked) { del.checked = true; del.dispatchEvent(new Event("change", {bubbles: true})); }   // voucher orders are usually delivered; collection is still one tap away
           render();
         }).catch((err) => {
