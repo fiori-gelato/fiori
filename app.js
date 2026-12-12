@@ -561,7 +561,7 @@
         ...(gift && gift.checked ? [`- Gift for: ${gName.value.trim()}${phoneOk(gPhone.value) ? ` (${phoneOk(gPhone.value)})` : ""}`] : []),
         ...(delivering && delFee ? [`- Delivery: ${money(delFee)}`] : []), "",
         `- Total: ${money(grand(c))}`, `- Payment: ${payLine}`, "",
-        delivering ? "- Delivery by Uber" : "- Collection in Bergvliet"].join("\n");
+        delivering ? "- Delivery" : "- Collection in Bergvliet"].join("\n");
       return {c, items, body, confirm, chat, em, ph, first, surname: surname.value.trim(), delivery, total: grand(c)};
     };
     const PICKUP = "18 Midwood Avenue, Bergvliet, Cape Town, 7945";   // shared only in the customer’s WhatsApp confirmation
