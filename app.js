@@ -91,7 +91,7 @@
     els.forEach((el) => revealObs.observe(el));
   })();
 
-  /* ---------- home: the four photos slide sideways as you scroll down. The scroll length is set in CSS (svh, so phones don't jump
+  /* ---------- home: the five making photos slide sideways as you scroll down. The scroll length is set in CSS (svh, so phones don't jump
      when the address bar moves); this only moves the track, and measures again only when the width changes. ---------- */
   (() => {
     const sec = $(".making"); if (!sec || reduce) return;

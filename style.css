@@ -180,19 +180,19 @@ button{font:inherit;color:inherit}
 .hero-photo{margin:0}
 .hero-photo img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:var(--frame)}
 @media (max-width:700px){.hero-photo img{aspect-ratio:4/5}}
-/* how we make it: four photos on one horizontal track. Scrolling down slides them sideways while the track is held in place;
-   with motion turned off, or before the script runs, it is a row you swipe. Sizes live here so the scroll length needs no measuring. */
-.making{--mk-gap:clamp(8px,1.2vw,16px);--mk-pad:clamp(8px,1.2vw,16px);--mk-w:min(86vw,calc(70svh * 1.25));--mk-h:calc(var(--mk-w) * .8);position:relative;margin:clamp(64px,10vw,128px) 0 0}
-@media (max-width:700px){.making{--mk-gap:0px;--mk-pad:0px;--mk-w:100vw;--mk-h:calc(100vw * 1.25)}}
+/* how we make it: five photos on one horizontal track, each shown whole (no cropping). Scrolling down slides them sideways while
+   the track is held in place; with motion turned off, or before the script runs, it is a row you swipe. All photos share one
+   height; each keeps its own shape (--a), and --mk-sum (set in the HTML) is their widths added up, so the scroll length needs no measuring. */
+.making{--mk-gap:clamp(8px,1.2vw,16px);--mk-pad:clamp(8px,1.2vw,16px);--mk-h:min(78svh,900px);position:relative;margin:clamp(64px,10vw,128px) 0 0}
+@media (max-width:700px){.making{--mk-gap:8px;--mk-pad:16px;--mk-h:min(74svh,128vw)}}
 .mk-pin{overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
 .mk-pin::-webkit-scrollbar{display:none}
 .mk-track{display:flex;gap:var(--mk-gap);width:max-content;padding-inline:var(--mk-pad)}
-.mk{flex:0 0 auto;width:var(--mk-w);margin:0;border-radius:var(--r-img);overflow:hidden;background:var(--frame);scroll-snap-align:center}
-.mk img{display:block;width:100%;height:auto;aspect-ratio:5/4;object-fit:cover}
-@media (max-width:700px){.mk{border-radius:0}.mk img{aspect-ratio:4/5}}
+.mk{flex:0 0 auto;height:var(--mk-h);aspect-ratio:var(--a);margin:0;border-radius:var(--r-img);overflow:hidden;background:var(--frame);scroll-snap-align:center}
+.mk img{display:block;width:100%;height:100%;object-fit:cover}
 @media (prefers-reduced-motion:no-preference){
   /* the photos sit centred while held, so pull the section up by the empty space above them: the gap under the story then matches the gap above it */
-  .js .making{height:calc(100svh + 4 * var(--mk-w) + 3 * var(--mk-gap) + 2 * var(--mk-pad) - 100vw);margin-top:calc(clamp(64px,10vw,128px) - (100svh - var(--mk-h)) / 2)}
+  .js .making{height:max(100svh,calc(100svh + var(--mk-h) * var(--mk-sum) + (var(--mk-n) - 1) * var(--mk-gap) + 2 * var(--mk-pad) - 100vw));margin-top:calc(clamp(64px,10vw,128px) - (100svh - var(--mk-h)) / 2)}
   .js .mk-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;align-items:center;scroll-snap-type:none;touch-action:pan-y;user-select:none}
   .js .mk-track{will-change:transform;transform:translate3d(0,0,0)}
 }
@@ -218,7 +218,7 @@ button{font:inherit;color:inherit}
 /* option three: page headings in cocoa Instrument Serif Italic capitals, by request, so it stands apart from the serif names */
 .title--caps{font:italic 400 clamp(30px,4.2vw,46px)/1.1 var(--serif);text-transform:uppercase;letter-spacing:.01em;color:var(--cocoa)}
 .title--cocoa,.soft--cocoa{color:var(--cocoa)}
-.soft--hint{margin-top:6px;color:color-mix(in srgb,var(--cocoa) 62%,var(--paper))}
+.soft--hint{margin-top:6px;font-size:clamp(17px,1.9vw,20px);color:color-mix(in srgb,var(--cocoa) 62%,var(--paper))}
 .fwrap{position:relative;max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
 .flist{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0;padding:0}
 .frow{position:relative;isolation:isolate;display:flex;align-items:flex-end;width:100%;border:0;text-align:left;font:inherit;height:clamp(440px,64vh,600px);padding:20px 12px;border-radius:16px;overflow:hidden;background:var(--frame);cursor:pointer}
