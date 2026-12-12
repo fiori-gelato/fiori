@@ -7,6 +7,7 @@
   Orders: when someone presses Pay, the full order goes to Fiori's Google Apps Script (ORDERS_URL, with ORDERS_SECRET) and is kept
   in the "Orders" tab as "Awaiting payment". When Yoco confirms the payment, the script marks it paid and emails cpt@fiori-gelato.co.za
   with the order and the one-tap WhatsApp confirmation link. This no longer depends on the customer coming back to the website.
+  - POST /voucher   : checks a voucher code (covers 4 cups and the delivery fee); it is only used up when the order goes through
   - GET  /stock     : which flavours are out of stock (names only; the counts stay private in the "Stock" tab of the Responses sheet)
   - GET  /          : a simple health check (shows test or live mode, never the key)
   The Yoco secret key lives only in Cloudflare, as the secret YOCO_SECRET_KEY. It is never in this file.
@@ -102,6 +103,29 @@ function orderFor(body, orderNo) {   // the website sends the order written out,
     wa: digits && confirm ? `https://wa.me/${digits}?text=${encodeURIComponent(confirm)}` : ""};
 }
 
+// ---------- Vouchers (the "Vouchers" tab of the Responses sheet, through the same Apps Script) ----------
+const VOUCHER_CUPS = 4;   // a voucher covers 4 cups and the delivery fee, any distance; extra cups are paid by card
+const vcode = (c) => String(c || "").toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+async function script(env, data) {   // a call to the Apps Script that answers with JSON, or null
+  if (!env.ORDERS_URL || !env.ORDERS_SECRET) return null;
+  try {
+    const res = await fetch(env.ORDERS_URL, {method: "POST", redirect: "follow", headers: {"Content-Type": "application/json"}, body: JSON.stringify({secret: env.ORDERS_SECRET, ...data})});
+    return await res.json();
+  } catch (_) { return null; }
+}
+const VOUCHER_BAD = "That voucher code isn’t valid, or it has already been used. Please check it, or WhatsApp us.";
+async function voucherOk(env, code) {   // true, false, or null when the sheet can't be reached
+  if (!code) return false;
+  const out = await script(env, {type: "voucher-check", code});
+  return out && out.ok ? Boolean(out.valid) : null;
+}
+async function checkVoucher(request, env, h) {
+  let body; try { body = await request.json(); } catch (_) { return json({error: "Bad request"}, 400, h); }
+  const ok = await voucherOk(env, vcode(body && body.code));
+  if (ok === null) return json({error: "We couldn’t check that voucher just now. Please try again, or WhatsApp us."}, 503, h);
+  return ok ? json({ok: true, code: vcode(body.code), cups: VOUCHER_CUPS, delivery: true}, 200, h) : json({error: VOUCHER_BAD}, 404, h);
+}
+
 // ---------- Stock (kept in the "Stock" tab of the Responses sheet, through the same Apps Script) ----------
 const skey = (n) => String(n || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
 async function stockCounts(env) {   // {flavour: cups}, or null if the sheet can't be reached (then nothing is blocked)
@@ -135,6 +159,24 @@ async function createCheckout(request, env, h, ctx) {
   }
   const del = deliveryFor(body);
   if (del.unpriced) return json({error: "This address is too far for our delivery service. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
+  const code = body.voucher ? vcode(body.voucher) : "";
+  let covered = 0;
+  if (code) {
+    const ok = await voucherOk(env, code);
+    if (ok === null) return json({error: "We couldn’t check your voucher just now. Please try again, or WhatsApp us."}, 503, h);
+    if (!ok) return json({error: VOUCHER_BAD, voucherBad: true}, 409, h);
+    covered = Math.min(VOUCHER_CUPS, cups) * price + del.fee;
+  }
+  const amount = cups * price + del.fee - covered;
+  if (code && amount <= 0) {   // the voucher covers everything: no payment page, the order goes straight in
+    const orderNo = orderNumber();
+    const used = await script(env, {type: "voucher-redeem", code, orderNo});
+    if (!used || !used.ok) return json({error: VOUCHER_BAD, voucherBad: true}, 409, h);
+    const items = lines.join(", ");
+    await notify(env, {type: "order-pending", orderNo, checkoutId: "", total: 0, items, delivery: del.fee / 100, mode: mode(env), voucher: code, ...orderFor(body, orderNo)});
+    ctx.waitUntil(notify(env, {type: "order-paid", orderNo, checkoutId: "", total: 0, items, delivery: del.fee ? String(del.fee / 100) : "collection", mode: mode(env), voucher: code}));
+    return json({orderNo, free: true, total: 0, delivery: del.fee / 100, mode: mode(env)}, 200, h);
+  }
   const site = (env.SITE_URL || LIVE_ORIGINS[0]).replace(/\/$/, "");
   const back = String(body.returnTo || "").startsWith("http") && mode(env) === "test" ? String(body.returnTo).split("?")[0] : `${site}/order.html`;
   const orderNo = orderNumber();
@@ -142,19 +184,19 @@ async function createCheckout(request, env, h, ctx) {
     method: "POST",
     headers: {"Content-Type": "application/json", "Authorization": `Bearer ${env.YOCO_SECRET_KEY}`, "Idempotency-Key": crypto.randomUUID()},
     body: JSON.stringify({
-      amount: cups * price + del.fee,
+      amount,
       currency: "ZAR",
       successUrl: `${back}?paid=${orderNo}`,
       cancelUrl: `${back}?cancelled=${orderNo}`,
       failureUrl: `${back}?failed=${orderNo}`,
-      metadata: {orderNo, cups: String(cups), items: lines.join(", ").slice(0, 400), delivery: del.fee ? String(del.fee / 100) : (del.unpriced ? "to confirm" : "collection"), zone: del.zone ? String(del.zone) : ""},
+      metadata: {orderNo, cups: String(cups), items: lines.join(", ").slice(0, 400), delivery: del.fee ? String(del.fee / 100) : (del.unpriced ? "to confirm" : "collection"), zone: del.zone ? String(del.zone) : "", voucher: code},
     }),
   });
   const out = await res.json().catch(() => ({}));
   if (!res.ok || !out.redirectUrl) return json({error: "Yoco could not start the payment. Please try again, or WhatsApp us."}, 502, h);
-  const total = (cups * price + del.fee) / 100;
-  ctx.waitUntil(notify(env, {type: "order-pending", orderNo, checkoutId: out.id, total, items: lines.join(", "), delivery: del.fee / 100, mode: mode(env), ...orderFor(body, orderNo)}));
-  return json({orderNo, checkoutId: out.id, redirectUrl: out.redirectUrl, total: (cups * price + del.fee) / 100, delivery: del.fee / 100, deliveryUnpriced: Boolean(del.unpriced), mode: mode(env)}, 200, h);
+  const total = amount / 100;
+  ctx.waitUntil(notify(env, {type: "order-pending", orderNo, checkoutId: out.id, total, items: lines.join(", "), delivery: del.fee / 100, mode: mode(env), voucher: code, ...orderFor(body, orderNo)}));
+  return json({orderNo, checkoutId: out.id, redirectUrl: out.redirectUrl, total, delivery: del.fee / 100, deliveryUnpriced: Boolean(del.unpriced), mode: mode(env)}, 200, h);
 }
 
 async function checkStatus(url, env, h) {
@@ -176,7 +218,7 @@ async function yocoWebhook(request, env, ctx) {
   const co = await res.json().catch(() => ({}));
   if (!res.ok || co.status !== "completed") return new Response("not completed", {status: 202});
   const m = co.metadata || {};
-  const sent = await notify(env, {type: "order-paid", orderNo: m.orderNo || "", checkoutId: id, total: (Number(co.amount) || 0) / 100, items: m.items || "", delivery: m.delivery || "", mode: mode(env)});
+  const sent = await notify(env, {type: "order-paid", orderNo: m.orderNo || "", checkoutId: id, total: (Number(co.amount) || 0) / 100, items: m.items || "", delivery: m.delivery || "", mode: mode(env), voucher: m.voucher || ""});
   return sent ? new Response("ok") : new Response("could not record", {status: 500});   // a 500 makes Yoco try again later
 }
 async function registerWebhook(url, env) {
@@ -200,6 +242,10 @@ export default {
     if (url.pathname === "/checkout" && request.method === "POST") {
       if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);   // only the Fiori website may start payments
       return createCheckout(request, env, h, ctx);
+    }
+    if (url.pathname === "/voucher" && request.method === "POST") {
+      if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);
+      return checkVoucher(request, env, h);
     }
     if (url.pathname === "/status" && request.method === "GET") return checkStatus(url, env, h);
     if (url.pathname === "/stock" && request.method === "GET") return json(await soldOut(env, ctx), 200, h);

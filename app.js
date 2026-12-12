@@ -245,7 +245,11 @@
     let delFee = 0, delState = "none", delZone = 0, delKm = 0;   // state: none | ok | unpriced
     const isDelivery = () => { const u = $("#howUber"); return Boolean(u && u.checked); };
     const money = (r) => "R" + Math.round(r).toLocaleString("en-ZA");
-    const grand = (c) => c * PRICE + (isDelivery() ? delFee : 0);
+    /* a voucher covers 4 cups and the delivery fee (any distance); extra cups are paid by card */
+    let voucher = null;
+    const VOUCHER_CUPS = 4;
+    const covered = (c) => voucher ? Math.min(VOUCHER_CUPS, c) * PRICE + (isDelivery() ? delFee : 0) : 0;
+    const grand = (c) => c * PRICE + (isDelivery() ? delFee : 0) - covered(c);
     const name = $("#oName"), surname = $("#oSurname"), email = $("#oEmail"), phone = $("#oPhone"), note = $("#oNote");
     const fullName = () => `${name.value.trim()} ${surname.value.trim()}`.trim();
     /* the cart bar: rides along the bottom once a cup is added, steps aside when the total itself is on screen */
@@ -282,7 +286,7 @@
       $("#bigOrderClose").addEventListener("click", closeBig);
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !big.hidden) closeBig(); });
     }
-    const syncSend = () => { send.textContent = count() >= MIN_CUPS ? `Pay ${money(grand(count()))}` : "Pay"; };
+    const syncSend = () => { const c = count(); send.textContent = c >= MIN_CUPS ? (grand(c) === 0 ? "Place order" : `Pay ${money(grand(c))}`) : (voucher ? "Place order" : "Pay"); };
     /* stock: the checkout service says which flavours are out (never the counts). Those can't be added and say "Out of stock". */
     const markOut = (flavour) => {
       const r = rows.find((x) => x.dataset.name === flavour); if (!r || r.classList.contains("cup--out")) return;
@@ -298,7 +302,7 @@
         if (out.textContent !== String(n)) { out.textContent = n; if (r.dataset.id === changed && !reduce) { out.classList.remove("pop"); void out.offsetWidth; out.classList.add("pop"); } }
       });
       const c = count();
-      total.textContent = c ? `${c} ${c === 1 ? "cup" : "cups"}, ${rand(c)}${isDelivery() && delFee ? ` + delivery ${money(delFee)}` : ""}` : "No cups yet";
+      total.textContent = c ? `${c} ${c === 1 ? "cup" : "cups"}, ${rand(c)}${isDelivery() && delFee ? ` + delivery ${money(delFee)}` : ""}${voucher ? `\nless voucher ${money(covered(c))}` : ""}` : "No cups yet";
       hint.textContent = c >= MIN_CUPS ? "your flavours, your mix." : "";
       try { localStorage.setItem("fiori-cups", JSON.stringify(cups)); } catch (_) {}
       if (cartTotal) { cartTotal.textContent = total.textContent; syncCart(); }
@@ -313,40 +317,43 @@
       render(id); buzz(10);
     });
     render();
+    /* the thank-you band: the same confirmation we send on WhatsApp, shown on the page (WhatsApp's *bold* becomes bold) */
+    const band = $("#paidBand"), bandTitle = $("#paidTitle"), bandText = $("#paidText");
+    const showConfirmed = (pending, paidNo) => {
+      const done = pending.text.replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)");
+      band.hidden = false;
+      bandTitle.textContent = `Thank you${pending.name ? ", " + pending.name.split(/\s+/)[0] : ""}. Order ${paidNo} is confirmed.`;
+      bandText.hidden = false; bandText.textContent = "We’ll send your order confirmation on WhatsApp shortly. Questions in the meantime? Message us.";
+      const box = $("#paidConfirm");
+      if (box && pending.confirm) {
+        box.textContent = "";
+        pending.confirm.replace(/FIO-(\d+)-(\d+)/g, "FIO\u2011$1\u2011$2").split("\n").forEach((line) => {
+          const p = document.createElement("p"); if (!line.trim()) p.className = "gap";
+          if (/^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(line)) { const a = document.createElement("a"); a.href = line; a.target = "_blank"; a.rel = "noopener"; a.textContent = "View on Google Maps"; p.append(a); box.append(p); return; }
+          line.split(/(\*[^*]+\*)/).forEach((part) => { if (!part) return; if (/^\*[^*]+\*$/.test(part)) { const b = document.createElement("strong"); b.textContent = part.slice(1, -1); p.append(b); } else p.append(part); });
+          box.append(p);
+        });
+        box.hidden = false; bandTitle.textContent = "Order Confirmation"; bandText.hidden = true;
+      }
+      $("#paidWa").href = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(pending.chat || done);
+      Object.keys(cups).forEach((k) => delete cups[k]); render();
+      try { localStorage.removeItem("fiori-pending"); } catch (_) {}
+      band.scrollIntoView({block: "start"}); band.focus({preventScroll: true}); buzz(30);
+    };
     /* back from Yoco: confirm the payment with the checkout service, then thank them */
     (() => {
       const q = new URLSearchParams(location.search), paidNo = q.get("paid"), badNo = q.get("cancelled") || q.get("failed");
       let pending = null; try { pending = JSON.parse(localStorage.getItem("fiori-pending") || "null"); } catch (_) {}
       if (badNo) { msg.textContent = "Your payment didn’t go through, so nothing was charged. Your cups are still here when you’re ready."; return; }
       if (!paidNo || !pending || pending.orderNo !== paidNo || !CHECKOUT_URL) return;
-      const band = $("#paidBand"), title = $("#paidTitle"), text = $("#paidText");
-      band.hidden = false; title.textContent = "Checking your payment…"; text.textContent = `Order ${paidNo}`;
+      band.hidden = false; bandTitle.textContent = "Checking your payment…"; bandText.textContent = `Order ${paidNo}`;
       band.scrollIntoView({block: "start"});
       let tries = 0;
       const check = () => fetch(CHECKOUT_URL.replace(/\/$/, "") + "/status?id=" + encodeURIComponent(pending.checkoutId)).then((r) => r.json()).then((j) => {
-        if (j.paid) {
-          const done = pending.text.replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)");
-          title.textContent = `Thank you${pending.name ? ", " + pending.name.split(/\s+/)[0] : ""}. Order ${paidNo} is paid.`;
-          text.textContent = "We’ll send your order confirmation on WhatsApp shortly. Questions in the meantime? Message us.";
-          /* the same confirmation we send on WhatsApp, shown here; WhatsApp's *bold* becomes bold */
-          const box = $("#paidConfirm");
-          if (box && pending.confirm) {
-            box.textContent = "";
-            pending.confirm.replace(/FIO-(\d+)-(\d+)/g, "FIO\u2011$1\u2011$2").split("\n").forEach((line) => {
-              const p = document.createElement("p"); if (!line.trim()) p.className = "gap";
-              if (/^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(line)) { const a = document.createElement("a"); a.href = line; a.target = "_blank"; a.rel = "noopener"; a.textContent = "View on Google Maps"; p.append(a); box.append(p); return; }
-              line.split(/(\*[^*]+\*)/).forEach((part) => { if (!part) return; if (/^\*[^*]+\*$/.test(part)) { const b = document.createElement("strong"); b.textContent = part.slice(1, -1); p.append(b); } else p.append(part); });
-              box.append(p);
-            });
-            box.hidden = false; title.textContent = "Order Confirmation"; text.hidden = true;
-          }
-          $("#paidWa").href = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(pending.chat || done);
-          Object.keys(cups).forEach((k) => delete cups[k]); render();
-          try { localStorage.removeItem("fiori-pending"); } catch (_) {}
-          band.focus({preventScroll: true}); buzz(30);
-        } else if (++tries < 6) setTimeout(check, 2500);
-        else { title.textContent = "We’re still confirming your payment."; text.textContent = `Please WhatsApp us your order number, ${paidNo}, and we’ll check it for you.`; }
-      }).catch(() => { title.textContent = "We couldn’t confirm your payment just now."; text.textContent = `Please WhatsApp us your order number, ${paidNo}.`; });
+        if (j.paid) showConfirmed(pending, paidNo);
+        else if (++tries < 6) setTimeout(check, 2500);
+        else { bandTitle.textContent = "We’re still confirming your payment."; bandText.textContent = `Please WhatsApp us your order number, ${paidNo}, and we’ll check it for you.`; }
+      }).catch(() => { bandTitle.textContent = "We couldn’t confirm your payment just now."; bandText.textContent = `Please WhatsApp us your order number, ${paidNo}.`; });
       check();
     })();
     const addrBox = $("#addrBox"), addr = $("#oAddr");
@@ -534,7 +541,7 @@
       const how = $('input[name="how"]:checked', form).value, when = `${cal.label()}, ${cal.slot()}`;
       const chosen = rows.filter((r) => cups[r.dataset.id]);
       const items = Object.fromEntries(chosen.map((r) => [r.dataset.name, cups[r.dataset.id]]));
-      const body = (no) => `FIORI DIRECT ORDER\nOrder: ${no}\n\n${chosen.map((r) => `• ${cups[r.dataset.id]} x ${r.dataset.name}`).join("\n")}\n\n${how}\nPreferred date and time: ${when}\nPayment: ${payWord}\nName: ${fullName()}${delivering ? "\nAddress: " + addr.value.trim() + (addrSpot ? `\nMap: https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}` : "") : ""}\nWhatsApp: ${ph}${em ? "\nEmail: " + em : ""}${note.value.trim() ? "\nNotes: " + note.value.trim() : ""}${delivering ? (delFee ? `\nDelivery: ${money(delFee)} (zone ${delZone}, ${delKm.toFixed(1)} km from the kitchen). Book an Uber Courier.` : "\nDelivery: to confirm on WhatsApp.") : ""}${giftText}\n\nTotal: ${money(grand(c))}`;
+      const body = (no) => `FIORI DIRECT ORDER\nOrder: ${no}\n\n${chosen.map((r) => `• ${cups[r.dataset.id]} x ${r.dataset.name}`).join("\n")}\n\n${how}\nPreferred date and time: ${when}\nPayment: ${payWord}${voucher ? `\nVoucher: ${voucher} (covers ${VOUCHER_CUPS} cups${delivering ? " and delivery" : ""})` : ""}\nName: ${fullName()}${delivering ? "\nAddress: " + addr.value.trim() + (addrSpot ? `\nMap: https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}` : "") : ""}\nWhatsApp: ${ph}${em ? "\nEmail: " + em : ""}${note.value.trim() ? "\nNotes: " + note.value.trim() : ""}${delivering ? (delFee ? `\nDelivery: ${money(delFee)} (zone ${delZone}, ${delKm.toFixed(1)} km from the kitchen). Book an Uber Courier.` : "\nDelivery: to confirm on WhatsApp.") : ""}${giftText}\n\nTotal: ${money(grand(c))}`;
       const delivery = delivering && addrSpot ? {address: addr.value.trim(), lat: addrSpot.lat, lng: addrSpot.lng} : null;
       const first = name.value.trim().split(/\s+/)[0];
       /* the customer's confirmation on WhatsApp, in Fiori's own WhatsApp Business format (*bold* is WhatsApp's bold) */
@@ -546,7 +553,9 @@
         ...chosen.map((r) => `• ${cups[r.dataset.id]} x ${product(r)}`), "",
         ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`, ...(addrSpot ? [`https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : ["*Collection address:*", `${PICKUP}.`]), "",
         "*Preferred date and time:*", `${dayLine}.`, `${cal.slot()}.`, "[We’ll confirm the exact time with you soon.]", "",
-        `*${delivering && delFee ? "Total (with delivery)" : "Total"}: ${money(grand(c))}*`, ...(payLines ? [`*${payLines}*`] : []), "",
+        ...(voucher && grand(c) === 0 ? [`*Paid with Voucher ${voucher}*`]   // the voucher covered everything
+          : voucher ? [`*Total: ${money(grand(c))}*`, `*Payment complete (Card payment + Voucher ${voucher})*`]
+          : [`*${delivering && delFee ? "Total (with delivery)" : "Total"}: ${money(grand(c))}*`, ...(payLines ? [`*${payLines}*`] : [])]), "",
         "Thanks", "-Fiori Gelato 🔹"].join("\n");
       /* the customer's own WhatsApp to us after paying by card (the "WhatsApp us" button on the thank-you message) */
       const chat = (no, payLine) => [
@@ -560,6 +569,7 @@
         ...(note.value.trim() ? [`- Notes: ${note.value.trim()}`] : []),
         ...(gift && gift.checked ? [`- Gift for: ${gName.value.trim()}${phoneOk(gPhone.value) ? ` (${phoneOk(gPhone.value)})` : ""}`] : []),
         ...(delivering && delFee ? [`- Delivery: ${money(delFee)}`] : []), "",
+        ...(voucher ? [`- Voucher: ${voucher} (${VOUCHER_CUPS} cups${delivering ? " and delivery" : ""})`] : []),
         `- Total: ${money(grand(c))}`, `- Payment: ${payLine}`, "",
         delivering ? "- Delivery" : "- Collection in Bergvliet"].join("\n");
       return {c, items, body, confirm, chat, em, ph, first, surname: surname.value.trim(), delivery, total: grand(c)};
@@ -571,22 +581,54 @@
     const live = CONTACT.liveHosts.includes(location.hostname);
     const tell = (data) => { if (live) fetch(CONTACT.endpoint, {method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify({_captcha: "false", _template: "table", ...data})}).catch(() => {}); };
 
-    /* card: straight to Yoco's secure page */
+    /* voucher: the checkout service checks the code (it is only used up once the order goes through) */
+    const vIn = $("#oVoucher"), vBtn = $("#vApply"), vMsg = $("#vMsg");
+    const vClear = () => { voucher = null; vIn.readOnly = false; vBtn.textContent = "Apply"; render(); };
+    if (vIn && vBtn) {
+      vBtn.addEventListener("click", () => {
+        if (voucher) { vClear(); vIn.value = ""; vMsg.textContent = ""; vIn.focus(); return; }
+        const code = vIn.value.trim().toUpperCase().replace(/\s+/g, "");
+        vIn.removeAttribute("aria-invalid");
+        if (!code) { vMsg.textContent = "Type your voucher code first."; vIn.focus(); return; }
+        if (!live) { vMsg.textContent = "This is the preview, so vouchers can’t be checked here. They work on fiori-gelato.co.za."; return; }
+        vBtn.disabled = true; vMsg.textContent = "Checking your voucher…";
+        api("/voucher", {code}).then(() => {
+          voucher = code; vIn.value = code; vIn.readOnly = true; vBtn.textContent = "Remove";
+          vMsg.textContent = `Voucher applied: ${VOUCHER_CUPS} cups and delivery are covered.\nAny extra cups are paid by card.`;
+          const del = $("#howUber"); if (del && !del.checked) { del.checked = true; del.dispatchEvent(new Event("change", {bubbles: true})); }   // voucher orders are usually delivered; collection is still one tap away
+          render();
+        }).catch((err) => {
+          vIn.setAttribute("aria-invalid", "true");
+          vMsg.textContent = err.message && err.message !== "failed" && !(err instanceof TypeError) ? err.message : "We couldn’t check that voucher just now. Please try again, or WhatsApp us.";
+        }).then(() => { vBtn.disabled = false; });
+      });
+      vIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); vBtn.click(); } });
+    }
+
+    /* card: straight to Yoco's secure page (or, when a voucher covers everything, straight to the confirmation) */
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const o = collect("Card (Yoco)"); if (!o) return;
-      if (!live) { say("This is the preview, so Pay can’t open Yoco from here. On fiori-gelato.co.za it takes you to Yoco’s secure payment page."); return; }
-      send.disabled = true; send.textContent = "Opening secure checkout";
-      api("/checkout", {items: o.items, returnTo: location.href, name: fullName(), delivery: o.delivery,
+      const free = Boolean(voucher) && count() >= MIN_CUPS && grand(count()) === 0;
+      const o = collect(free ? "Voucher (nothing to pay)" : "Card (Yoco)"); if (!o) return;
+      const payDone = free ? "Paid with voucher" : "Payment complete", chatPay = free ? "Voucher (nothing to pay)" : "Paid by card (Yoco)";
+      if (!live) { say(free ? "This is the preview, so voucher orders can’t be placed here. They work on fiori-gelato.co.za." : "This is the preview, so Pay can’t open Yoco from here. On fiori-gelato.co.za it takes you to Yoco’s secure payment page."); return; }
+      send.disabled = true; send.textContent = free ? "Placing your order" : "Opening secure checkout";
+      api("/checkout", {items: o.items, returnTo: location.href, name: fullName(), delivery: o.delivery, voucher: voucher || undefined,
         /* the full order for our email (sent by the checkout service once Yoco confirms the payment); {ORDER} becomes the order number */
-        order: {text: o.body("{ORDER}").replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)"), confirm: o.confirm("{ORDER}", "Payment complete"), name: fullName(), phone: o.ph, email: o.em, how: o.delivery ? "Delivery" : "Collection"}})
+        order: {text: o.body("{ORDER}").replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)"), confirm: o.confirm("{ORDER}", payDone), name: fullName(), phone: o.ph, email: o.em, how: o.delivery ? "Delivery" : "Collection"}})
         .then((j) => {
+          if (j.free) {   // the voucher covered everything: no payment page, the order is already in
+            showConfirmed({orderNo: j.orderNo, text: o.body(j.orderNo), chat: o.chat(j.orderNo, chatPay), confirm: o.confirm(j.orderNo, payDone), name: fullName()}, j.orderNo);
+            vClear(); vIn.value = ""; vMsg.textContent = "";
+            return;
+          }
           if (!j.redirectUrl) throw new Error("failed");
-          try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), chat: o.chat(j.orderNo, "Paid by card (Yoco)"), confirm: o.confirm(j.orderNo, "Payment complete"), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, "Payment complete"))})); } catch (_) {}
+          try { localStorage.setItem("fiori-pending", JSON.stringify({orderNo: j.orderNo, checkoutId: j.checkoutId, text: o.body(j.orderNo), chat: o.chat(j.orderNo, chatPay), confirm: o.confirm(j.orderNo, payDone), name: fullName(), wa: waTo(o.ph, o.confirm(j.orderNo, payDone))})); } catch (_) {}
           if (window.self !== window.top) window.open(j.redirectUrl, "_blank"); else location.assign(j.redirectUrl);
         })
         .catch((err) => {
           if (err.data && err.data.soldOut) { markOut(err.data.soldOut); render(); }
+          if (err.data && err.data.voucherBad) { vClear(); vIn.setAttribute("aria-invalid", "true"); vMsg.textContent = err.message; }
           say(!live && err instanceof TypeError ? "Preview only: card payments open on the live site." : (err.message && err.message !== "failed" ? err.message : "We couldn’t open the payment page. Please try again, or WhatsApp us."));
         })
         .then(() => { send.disabled = false; syncSend(); });
