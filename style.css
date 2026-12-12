@@ -50,7 +50,9 @@
 @media (min-width:760px){:root{--gut:max(40px,env(safe-area-inset-left,0px));--bar:72px}}
 
 *,*::before,*::after{box-sizing:border-box}
-html{background:var(--paper);overflow-x:clip;-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 16px)}
+html{background:var(--paper);overflow-x:clip;-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 16px);touch-action:manipulation}
+/* quick taps (like + + + on a flavour) never trigger the phone's double-tap zoom; pinch to zoom still works */
+a,button,input,label,select,textarea,summary,.stepper{touch-action:manipulation}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 20px/1.45 var(--serif);overflow-x:clip;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent;text-rendering:optimizeLegibility}
 img{display:block;max-width:100%}
@@ -216,6 +218,7 @@ button{font:inherit;color:inherit}
 /* option three: page headings in cocoa Instrument Serif Italic capitals, by request, so it stands apart from the serif names */
 .title--caps{font:italic 400 clamp(30px,4.2vw,46px)/1.1 var(--serif);text-transform:uppercase;letter-spacing:.01em;color:var(--cocoa)}
 .title--cocoa,.soft--cocoa{color:var(--cocoa)}
+.soft--hint{margin-top:6px;color:color-mix(in srgb,var(--cocoa) 62%,var(--paper))}
 .fwrap{position:relative;max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
 .flist{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0;padding:0}
 .frow{position:relative;isolation:isolate;display:flex;align-items:flex-end;width:100%;border:0;text-align:left;font:inherit;height:clamp(440px,64vh,600px);padding:20px 12px;border-radius:16px;overflow:hidden;background:var(--frame);cursor:pointer}
