@@ -245,9 +245,8 @@
     let delFee = 0, delState = "none", delZone = 0, delKm = 0;   // state: none | ok | unpriced
     const isDelivery = () => { const u = $("#howUber"); return Boolean(u && u.checked); };
     const money = (r) => "R" + Math.round(r).toLocaleString("en-ZA");
-    /* a voucher covers 4 cups and the delivery fee (any distance); extra cups are paid by card */
-    let voucher = null;
-    const VOUCHER_CUPS = 4;
+    /* a voucher covers its number of cups (4 or 6, from the Vouchers tab) and the delivery fee (any distance); extra cups are paid by card */
+    let voucher = null, VOUCHER_CUPS = 4;
     const covered = (c) => voucher ? Math.min(VOUCHER_CUPS, c) * PRICE + (isDelivery() ? delFee : 0) : 0;
     const grand = (c) => c * PRICE + (isDelivery() ? delFee : 0) - covered(c);
     const name = $("#oName"), surname = $("#oSurname"), email = $("#oEmail"), phone = $("#oPhone"), note = $("#oNote");
@@ -305,7 +304,7 @@
       total.textContent = c ? `${c} ${c === 1 ? "cup" : "cups"}, ${rand(c)}${isDelivery() && delFee ? ` + delivery ${money(delFee)}` : ""}${voucher ? `\nless voucher ${money(covered(c))}` : ""}` : "No cups yet";
       hint.textContent = c >= MIN_CUPS ? "your flavours, your mix." : "";
       try { localStorage.setItem("fiori-cups", JSON.stringify(cups)); } catch (_) {}
-      if (voucher) { const vm = $("#vMsg"); if (vm) vm.textContent = `Voucher applied: ${VOUCHER_CUPS} cups${isDelivery() ? " and delivery are" : " are"} covered.${c > VOUCHER_CUPS ? "\nAny extra cups are paid by card." : ""}`; }
+      if (voucher) { const vm = $("#vMsg"); if (vm) vm.textContent = `Voucher applied: ${VOUCHER_CUPS} cups${isDelivery() ? " and delivery are" : " are"} covered.${c > VOUCHER_CUPS ? "\nAny extra cups are paid by card." : c < VOUCHER_CUPS ? `\nYou can choose up to ${VOUCHER_CUPS} cups at no cost.` : ""}`; }
       if (cartTotal) { cartTotal.textContent = total.textContent; syncCart(); }
       syncSend();
     };
@@ -593,8 +592,8 @@
         if (!code) { vMsg.textContent = "Type your voucher code first."; vIn.focus(); return; }
         if (!live) { vMsg.textContent = "This is the preview, so vouchers can’t be checked here. They work on fiori-gelato.co.za."; return; }
         vBtn.disabled = true; vMsg.textContent = "Checking your voucher…";
-        api("/voucher", {code}).then(() => {
-          voucher = code; vIn.value = code; vIn.readOnly = true; vBtn.textContent = "Remove";
+        api("/voucher", {code}).then((j) => {
+          VOUCHER_CUPS = Number(j && j.cups) >= 1 ? Number(j.cups) : 4; voucher = code; vIn.value = code; vIn.readOnly = true; vBtn.textContent = "Remove";
           const del = $("#howUber"); if (del && !del.checked) { del.checked = true; del.dispatchEvent(new Event("change", {bubbles: true})); }   // voucher orders are usually delivered; collection is still one tap away
           render();
         }).catch((err) => {

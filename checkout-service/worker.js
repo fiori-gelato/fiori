@@ -104,7 +104,7 @@ function orderFor(body, orderNo) {   // the website sends the order written out,
 }
 
 // ---------- Vouchers (the "Vouchers" tab of the Responses sheet, through the same Apps Script) ----------
-const VOUCHER_CUPS = 4;   // a voucher covers 4 cups and the delivery fee, any distance; extra cups are paid by card
+const VOUCHER_CUPS = 4;   // a voucher covers its number of cups (from the Vouchers tab, 4 if not given) and the delivery fee, any distance; extra cups are paid by card
 const vcode = (c) => String(c || "").toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9-]/g, "").slice(0, 24);
 async function script(env, data) {   // a call to the Apps Script that answers with JSON, or null
   if (!env.ORDERS_URL || !env.ORDERS_SECRET) return null;
@@ -114,16 +114,18 @@ async function script(env, data) {   // a call to the Apps Script that answers w
   } catch (_) { return null; }
 }
 const VOUCHER_BAD = "That voucher code isn’t valid, or it has already been used. Please check it, or WhatsApp us.";
-async function voucherOk(env, code) {   // true, false, or null when the sheet can't be reached
-  if (!code) return false;
+async function voucherOk(env, code) {   // the number of cups it covers (0 if not valid), or null when the sheet can't be reached
+  if (!code) return 0;
   const out = await script(env, {type: "voucher-check", code});
-  return out && out.ok ? Boolean(out.valid) : null;
+  if (!out || !out.ok) return null;
+  const n = Math.round(Number(out.cups));
+  return out.valid ? (n >= 1 && n <= 50 ? n : VOUCHER_CUPS) : 0;
 }
 async function checkVoucher(request, env, h) {
   let body; try { body = await request.json(); } catch (_) { return json({error: "Bad request"}, 400, h); }
   const ok = await voucherOk(env, vcode(body && body.code));
   if (ok === null) return json({error: "We couldn’t check that voucher just now. Please try again, or WhatsApp us."}, 503, h);
-  return ok ? json({ok: true, code: vcode(body.code), cups: VOUCHER_CUPS, delivery: true}, 200, h) : json({error: VOUCHER_BAD}, 404, h);
+  return ok ? json({ok: true, code: vcode(body.code), cups: ok, delivery: true}, 200, h) : json({error: VOUCHER_BAD}, 404, h);
 }
 
 // ---------- Stock (kept in the "Stock" tab of the Responses sheet, through the same Apps Script) ----------
@@ -165,7 +167,7 @@ async function createCheckout(request, env, h, ctx) {
     const ok = await voucherOk(env, code);
     if (ok === null) return json({error: "We couldn’t check your voucher just now. Please try again, or WhatsApp us."}, 503, h);
     if (!ok) return json({error: VOUCHER_BAD, voucherBad: true}, 409, h);
-    covered = Math.min(VOUCHER_CUPS, cups) * price + del.fee;
+    covered = Math.min(ok, cups) * price + del.fee;
   }
   const amount = cups * price + del.fee - covered;
   if (code && amount <= 0) {   // the voucher covers everything: no payment page, the order goes straight in
