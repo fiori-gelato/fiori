@@ -527,3 +527,10 @@ button{font:inherit;color:inherit}
 .gift-check:checked + .gift-toggle::before{background:var(--deep-blue);border-color:var(--deep-blue);box-shadow:inset 0 0 0 4px var(--raised)}
 .gift-check:focus-visible + .gift-toggle{outline:2px solid var(--deep-blue);outline-offset:4px;border-radius:6px}
 .gift-fields{margin-top:16px}
+/* delivery promotion (Dec 2026): one card in place of the collection / delivery choice */
+.promo{padding:16px 20px;border-radius:20px;background:var(--raised);box-shadow:0 6px 18px -10px var(--shadow)}
+.promo p{margin:0;font:400 18px/1.4 var(--serif);color:var(--ink-soft)}
+.promo .promo-big{font:400 26px/1.1 var(--serif);color:var(--deep-blue);margin-bottom:6px}
+/* the cart bar's total can wrap onto two lines on narrow phones, so the Checkout button never runs off the edge */
+.cartbar b{white-space:normal;min-width:0;font-size:clamp(14px,3.6vw,18px);text-wrap:balance}
+.cartbar .pill{flex-shrink:0}

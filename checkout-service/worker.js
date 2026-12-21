@@ -11,9 +11,12 @@
   - GET  /stock     : which flavours are out of stock (names only; the counts stay private in the "Stock" tab of the Responses sheet)
   - GET  /          : a simple health check (shows test or live mode, never the key)
   The Yoco secret key lives only in Cloudflare, as the secret YOCO_SECRET_KEY. It is never in this file.
-  Delivery is a flat fee by zone (straight-line distance from our Bergvliet kitchen to the pin of the chosen address).
-  Fiori books the Uber Courier itself. The fee is worked out here, never trusted from the browser, and the website uses the same zones.
-  Beyond the last zone we don't deliver: the order is refused here and the website offers collection or WhatsApp instead.
+  - POST /quote     : the delivery fee for a chosen address pin ({fee} in rand, or {far: true}); never says where the kitchen is
+  Delivery is a flat fee by zone (straight-line distance from the kitchen to the pin of the chosen address). The kitchen's location
+  is a Cloudflare secret, KITCHEN ("lat,lng"), and is never written in this file or on the website: the address must stay private.
+  Fiori books the Uber Courier itself. The fee is worked out here, never trusted from the browser; the website asks /quote.
+  Beyond the last zone we don't deliver: the order is refused here and the website offers WhatsApp instead.
+  Collection is switched off during the free-delivery promotion (COLLECTION below), so every order must have a delivery address.
   Flavours come from the website, so new flavours need no change here. The price is worked out here from the number of cups.
 */
 
@@ -24,9 +27,12 @@ const LIVE_ORIGINS = ["https://fiori-gelato.co.za", "https://www.fiori-gelato.co
 const YOCO = "https://payments.yoco.com/api/checkouts";
 // Card payments only (Yoco). EFT was removed on 10 Dec 2026.
 
-// Delivery zones: up to this many km in a straight line from the kitchen, this fee in rand. Keep in step with ZONES in the website's app.js.
-const KITCHEN = {lat: -34.0486091, lng: 18.4470313};   // 18 Midwood Ave, Bergvliet
-const ZONES = [[4, 45], [8, 85], [12, 95], [25, 185]];   // we deliver up to 25 km; further is too far
+// Delivery zones: up to this many km in a straight line from the kitchen, this fee in rand.
+// Promotion (from 21 Dec 2026): free within 15 km, a flat R50 from 15 to 25 km; further is too far.
+// Before the promotion it was [[4, 45], [8, 85], [12, 95], [25, 185]].
+const ZONES = [[15, 0], [25, 50]];
+const COLLECTION = false;   // collection is off during the promotion; set to true to allow orders without delivery again
+const kitchen = (env) => { const [lat, lng] = String(env.KITCHEN || "").split(",").map(Number); return Number.isFinite(lat) && Number.isFinite(lng) ? {lat, lng} : null; };
 
 const mode = (env) => (env.YOCO_SECRET_KEY || "").startsWith("sk_live_") ? "live" : (env.YOCO_SECRET_KEY ? "test" : "no key");
 
@@ -69,20 +75,33 @@ async function readCups(request, env, h) {
 }
 
 // ---------- Delivery zones ----------
-function kmFromKitchen(lat, lng) {
-  const r = Math.PI / 180, dLat = (lat - KITCHEN.lat) * r, dLng = (lng - KITCHEN.lng) * r;
-  const x = Math.sin(dLat / 2) ** 2 + Math.cos(KITCHEN.lat * r) * Math.cos(lat * r) * Math.sin(dLng / 2) ** 2;
+function kmFrom(k, lat, lng) {
+  const r = Math.PI / 180, dLat = (lat - k.lat) * r, dLng = (lng - k.lng) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(k.lat * r) * Math.cos(lat * r) * Math.sin(dLng / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(x));
 }
-// checkout: when the customer chose delivery, work out the zone fee here and add it
-function deliveryFor(body) {
+// the zone fee for a pin: {fee (cents), zone} | {far} | {noKitchen}; the distance itself never leaves this service
+function zoneFor(env, lat, lng) {
+  const k = kitchen(env); if (!k) return {noKitchen: true};
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return {far: true};
+  const i = ZONES.findIndex(([max]) => kmFrom(k, lat, lng) <= max);
+  return i < 0 ? {far: true} : {fee: ZONES[i][1] * 100, zone: i + 1};
+}
+// checkout: work out the delivery fee here and add it (no delivery = collection, only when COLLECTION is on)
+function deliveryFor(env, body) {
   const d = body && body.delivery;
-  if (!d || typeof d !== "object") return {fee: 0};
-  const lat = Number(d.lat), lng = Number(d.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return {fee: 0, unpriced: true};
-  const km = kmFromKitchen(lat, lng), i = ZONES.findIndex(([max]) => km <= max);
-  if (i < 0) return {fee: 0, unpriced: true, km};
-  return {fee: ZONES[i][1] * 100, zone: i + 1, km};
+  if (!d || typeof d !== "object") return COLLECTION ? {fee: 0, collection: true} : {missing: true};
+  const z = zoneFor(env, Number(d.lat), Number(d.lng));
+  if (z.noKitchen) return {broken: true};
+  if (z.far) return {unpriced: true};
+  return {fee: z.fee, zone: z.zone, delivered: true};
+}
+const delLabel = (del) => del.collection ? "collection" : (del.fee ? String(del.fee / 100) : "free");
+async function quote(request, env, h) {
+  let b; try { b = await request.json(); } catch (_) { return json({error: "Bad request"}, 400, h); }
+  const z = zoneFor(env, Number(b && b.lat), Number(b && b.lng));
+  if (z.noKitchen) return json({error: "Delivery can’t be worked out just now."}, 503, h);
+  return json(z.far ? {far: true} : {fee: z.fee / 100}, 200, h);
 }
 
 // ---------- Order emails (through Fiori's Google Apps Script) ----------
@@ -159,8 +178,10 @@ async function createCheckout(request, env, h, ctx) {
         return json({error: left <= 0 ? `Sorry, ${name} is out of stock. Please choose another flavour.` : `Sorry, we don’t have enough ${name} for that order. Please choose fewer, or another flavour.`, soldOut: left <= 0 ? name : ""}, 409, h);
     }
   }
-  const del = deliveryFor(body);
-  if (del.unpriced) return json({error: "This address is too far for our delivery service. Choose collection instead, or chat with us on WhatsApp."}, 400, h);
+  const del = deliveryFor(env, body);
+  if (del.missing) return json({error: "Please add your delivery address, and choose it from the suggestions."}, 400, h);
+  if (del.broken) return json({error: "We can’t work out delivery just now. Please try again, or WhatsApp us."}, 503, h);
+  if (del.unpriced) return json({error: "This address is too far for our delivery service. Please chat with us on WhatsApp."}, 400, h);
   const code = body.voucher ? vcode(body.voucher) : "";
   let covered = 0;
   if (code) {
@@ -176,7 +197,7 @@ async function createCheckout(request, env, h, ctx) {
     if (!used || !used.ok) return json({error: VOUCHER_BAD, voucherBad: true}, 409, h);
     const items = lines.join(", ");
     await notify(env, {type: "order-pending", orderNo, checkoutId: "", total: 0, items, delivery: del.fee / 100, mode: mode(env), voucher: code, ...orderFor(body, orderNo)});
-    ctx.waitUntil(notify(env, {type: "order-paid", orderNo, checkoutId: "", total: 0, items, delivery: del.fee ? String(del.fee / 100) : "collection", mode: mode(env), voucher: code}));
+    ctx.waitUntil(notify(env, {type: "order-paid", orderNo, checkoutId: "", total: 0, items, delivery: delLabel(del), mode: mode(env), voucher: code}));
     return json({orderNo, free: true, total: 0, delivery: del.fee / 100, mode: mode(env)}, 200, h);
   }
   const site = (env.SITE_URL || LIVE_ORIGINS[0]).replace(/\/$/, "");
@@ -191,7 +212,7 @@ async function createCheckout(request, env, h, ctx) {
       successUrl: `${back}?paid=${orderNo}`,
       cancelUrl: `${back}?cancelled=${orderNo}`,
       failureUrl: `${back}?failed=${orderNo}`,
-      metadata: {orderNo, cups: String(cups), items: lines.join(", ").slice(0, 400), delivery: del.fee ? String(del.fee / 100) : (del.unpriced ? "to confirm" : "collection"), zone: del.zone ? String(del.zone) : "", voucher: code},
+      metadata: {orderNo, cups: String(cups), items: lines.join(", ").slice(0, 400), delivery: delLabel(del), zone: del.zone ? String(del.zone) : "", voucher: code},
     }),
   });
   const out = await res.json().catch(() => ({}));
@@ -239,7 +260,7 @@ export default {
     const url = new URL(request.url), h = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: h});
     if (url.pathname === "/" && request.method === "GET")
-      return new Response(`Fiori checkout is running (${mode(env)} mode). Delivery: flat fees by zone. Order emails and stock: ${env.ORDERS_URL && env.ORDERS_SECRET ? "on" : "not set up"}.`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
+      return new Response(`Fiori checkout is running (${mode(env)} mode). Delivery: free within 15 km, R50 to 25 km${kitchen(env) ? "" : " (KITCHEN not set up)"}. Order emails and stock: ${env.ORDERS_URL && env.ORDERS_SECRET ? "on" : "not set up"}.`, {headers: {"Content-Type": "text/plain; charset=utf-8"}});
     if (!env.YOCO_SECRET_KEY) return json({error: "Checkout is not set up yet"}, 503, h);
     if (url.pathname === "/checkout" && request.method === "POST") {
       if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);   // only the Fiori website may start payments
@@ -248,6 +269,10 @@ export default {
     if (url.pathname === "/voucher" && request.method === "POST") {
       if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);
       return checkVoucher(request, env, h);
+    }
+    if (url.pathname === "/quote" && request.method === "POST") {
+      if (!h["Access-Control-Allow-Origin"]) return json({error: "Not allowed"}, 403, h);
+      return quote(request, env, h);
     }
     if (url.pathname === "/status" && request.method === "GET") return checkStatus(url, env, h);
     if (url.pathname === "/stock" && request.method === "GET") return json(await soldOut(env, ctx), 200, h);

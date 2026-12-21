@@ -21,7 +21,7 @@
 <link rel="preload" href="fonts/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/InstrumentSerif-Italic.ttf" as="font" type="font/ttf" crossorigin>
 <script>(function(d){d.className=d.className.replace("no-js","js");try{if(!sessionStorage.getItem("fiori-intro")){sessionStorage.setItem("fiori-intro","1");d.className+=" intro-on";}}catch(e){}})(document.documentElement);</script>
-<link rel="stylesheet" href="style.css?v=b8811014">
+<link rel="stylesheet" href="style.css?v=6b845be7">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -57,7 +57,7 @@
   <section class="band band--facts" aria-label="Direct orders at a glance">
     <div class="facts-in rv" style="--d:2">
       <div class="fact"><b>R50</b><span>price per 120 ml cup</span></div>
-      <div class="fact fact--two"><p>Collection</p><p>or delivery</p></div>
+      <div class="fact fact--two"><p>Free delivery</p><p>within 15 km</p></div>
       <div class="fact"><b>4</b><span>minimum amount of cups</span></div>
     </div>
   </section>
@@ -93,12 +93,9 @@
       </ul>
     </section>
     <section class="step">
-      <h2>Collection or delivery</h2>
-      <fieldset class="seg">
-        <legend class="sr-only">Collection or delivery</legend>
-        <input type="radio" name="how" id="howCollect" value="Collection in Bergvliet, Cape Town" checked><label for="howCollect">Collection<em>in Bergvliet,<br>Cape Town</em></label>
-        <input type="radio" name="how" id="howUber" value="Delivery – at extra cost"><label for="howUber">Delivery<em>at extra cost –<br>calculated according to distance from Fiori</em></label>
-      </fieldset>
+      <h2>Delivery</h2>
+      <input type="radio" name="how" id="howUber" value="Delivery" checked hidden>
+      <div class="promo"><p class="promo-big">Free delivery</p><p>on orders within 15 km of our kitchen.</p><p style="margin-top:.6em">Addresses further than 15km will be at a flat delivery fee of R50.</p></div>
     </section>
     <section class="step">
       <h2>Your details</h2>
@@ -175,6 +172,6 @@
 <footer class="foot">
   <a class="ig-handle" href="https://www.instagram.com/fiorigelato_za/" target="_blank" rel="noopener"><span class="ig"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"/></svg></span><span>@fiorigelato_za</span></a>
 </footer>
-<script src="app.js?v=be5b5812"></script>
+<script src="app.js?v=148c99ce"></script>
 </body>
 </html>

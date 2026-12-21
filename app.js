@@ -233,16 +233,9 @@
     const count = () => Object.values(cups).reduce((s, n) => s + n, 0);
     const rand = (n) => "R" + (n * PRICE).toLocaleString("en-ZA");
     let addrSpot = null;   // the chosen address's exact spot, when a suggestion was picked
-    /* delivery: a flat fee by zone, from the straight-line distance between our Bergvliet kitchen and the chosen address.
-       Fiori books the Uber Courier itself. Keep ZONES in step with the checkout service (checkout-service/worker.js), which charges it. */
-    const KITCHEN = {lat: -34.0486091, lng: 18.4470313};
-    const ZONES = [[4, 45], [8, 85], [12, 95], [25, 185]];   // up to km, fee in rand; we deliver up to 25 km, further is too far (collection, or chat to us on WhatsApp)
-    const kmFromKitchen = (lat, lng) => {
-      const r = Math.PI / 180, dLat = (lat - KITCHEN.lat) * r, dLng = (lng - KITCHEN.lng) * r;
-      const x = Math.sin(dLat / 2) ** 2 + Math.cos(KITCHEN.lat * r) * Math.cos(lat * r) * Math.sin(dLng / 2) ** 2;
-      return 2 * 6371 * Math.asin(Math.sqrt(x));
-    };
-    let delFee = 0, delState = "none", delZone = 0, delKm = 0;   // state: none | ok | unpriced
+    /* delivery fee: the checkout service works it out from the chosen address (POST /quote) and charges it again at checkout.
+       The kitchen's location is never in this file. Promotion (Dec 2026): free within 15 km, R50 flat up to 25 km, too far beyond. */
+    let delFee = 0, delState = "none", delSeq = 0;   // state: none | pending | ok | far | unknown
     const isDelivery = () => { const u = $("#howUber"); return Boolean(u && u.checked); };
     const money = (r) => "R" + Math.round(r).toLocaleString("en-ZA");
     /* a voucher covers its number of cups (4 or 6, from the Vouchers tab) and the delivery fee (any distance); extra cups are paid by card */
@@ -301,7 +294,7 @@
         if (out.textContent !== String(n)) { out.textContent = n; if (r.dataset.id === changed && !reduce) { out.classList.remove("pop"); void out.offsetWidth; out.classList.add("pop"); } }
       });
       const c = count();
-      total.textContent = c ? `${c} ${c === 1 ? "cup" : "cups"}, ${rand(c)}${isDelivery() && delFee ? ` + delivery ${money(delFee)}` : ""}${voucher ? `\nless voucher ${money(covered(c))}` : ""}` : "No cups yet";
+      total.textContent = c ? `${c} ${c === 1 ? "cup" : "cups"}, ${rand(c)}${isDelivery() && delFee ? ` + delivery ${money(delFee)}` : isDelivery() && delState === "ok" ? " + free delivery" : ""}${voucher ? `\nless voucher ${money(covered(c))}` : ""}` : "No cups yet";
       hint.textContent = c >= MIN_CUPS ? "your flavours, your mix." : "";
       try { localStorage.setItem("fiori-cups", JSON.stringify(cups)); } catch (_) {}
       if (voucher) { const vm = $("#vMsg"); if (vm) vm.textContent = `Voucher applied: ${VOUCHER_CUPS} cups${isDelivery() ? " and delivery are" : " are"} covered.${c > VOUCHER_CUPS ? "\nAny extra cups are paid by card." : c < VOUCHER_CUPS ? `\nYou can choose up to ${VOUCHER_CUPS} cups at no cost.` : ""}`; }
@@ -441,22 +434,30 @@
     const DEL_HINT = "Choose your address from the list to see the delivery fee.";
     const priceDelivery = () => {
       if (!delNote) return;
-      delFee = 0; delZone = 0; delKm = 0; delNote.classList.remove("del-note--far");
+      const mine = ++delSeq;
+      delFee = 0; delNote.classList.remove("del-note--far");
       if (!isDelivery() || !addrSpot) { delState = "none"; delNote.textContent = DEL_HINT; render(); return; }
-      delKm = kmFromKitchen(addrSpot.lat, addrSpot.lng);
-      const i = ZONES.findIndex(([max]) => delKm <= max);
-      if (i < 0) {
-        delState = "far"; delNote.classList.add("del-note--far");
-        const wa = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(`Hi, Fiori.\n\nI’d like to order, but my address is outside your delivery area:\n- ${addr.value.trim()}`);
-        delNote.innerHTML = `This address is too far for our delivery service. You’re welcome to place a collection order or arrange your own courier. Alternatively, <a href="${wa}" target="_blank" rel="noopener">chat with us on WhatsApp</a> and we’ll help find the best way to get it delivered to you.`;
-        render(); return;
-      }
-      delFee = ZONES[i][1]; delZone = i + 1; delState = "ok";
-      delNote.textContent = `Delivery to this address: ${money(delFee)}. It’s added to your total.`;
-      render();
+      if (!live) { delState = "unknown"; delNote.textContent = "This is the preview, so the delivery fee can’t be worked out here. On fiori-gelato.co.za: free within 15 km, R50 further out."; render(); return; }
+      delState = "pending"; delNote.textContent = "Working out your delivery fee…"; render();
+      api("/quote", {lat: addrSpot.lat, lng: addrSpot.lng}).then((j) => {
+        if (mine !== delSeq) return;
+        if (j.far) {
+          delState = "far"; delNote.classList.add("del-note--far");
+          const wa = `https://wa.me/${WA_NUMBER}?text=` + encodeURIComponent(`Hi, Fiori.\n\nI’d like to order, but my address is outside your delivery area:\n- ${addr.value.trim()}`);
+          delNote.innerHTML = `This address is too far for our delivery service. Please <a href="${wa}" target="_blank" rel="noopener">chat with us on WhatsApp</a> and we’ll help find the best way to get it delivered to you.`;
+        } else {
+          delFee = Number(j.fee) || 0; delState = "ok";
+          delNote.textContent = delFee ? `Delivery to this address: ${money(delFee)}. It’s added to your total.` : "Delivery to this address is free.";
+        }
+        render();
+      }).catch(() => {
+        if (mine !== delSeq) return;
+        delState = "unknown"; delNote.textContent = "We couldn’t work out the delivery fee just now. You’ll see it on the payment page: free within 15 km, R50 further out.";
+        render();
+      });
     };
     addr.addEventListener("fiori:addr", priceDelivery);
-    addr.addEventListener("input", () => { addrSpot = null; if (delState !== "none") { delFee = 0; delZone = 0; delState = "none"; delNote.classList.remove("del-note--far"); delNote.textContent = DEL_HINT; render(); } });
+    addr.addEventListener("input", () => { addrSpot = null; if (delState !== "none") { delSeq++; delFee = 0; delState = "none"; delNote.classList.remove("del-note--far"); delNote.textContent = DEL_HINT; render(); } });
     $$('input[name="how"]', form).forEach((r) => r.addEventListener("change", priceDelivery));
     const gift = $("#oGift"), giftBox = $("#giftFields"), gName = $("#gName"), gPhone = $("#gPhone"), gMsg = $("#gMsg");
     if (gift) gift.addEventListener("change", () => { giftBox.hidden = !gift.checked; if (gift.checked) gName.focus(); });
@@ -527,7 +528,8 @@
       const delivering = $("#howUber").checked;
       if (delivering && addr.value.trim().length < 6) { addr.setAttribute("aria-invalid", "true"); say("Add your delivery address."); addr.focus(); return null; }
       if (delivering && !addrSpot) { addr.setAttribute("aria-invalid", "true"); say("Choose your address from the suggestions, so we can work out the delivery fee."); addr.focus(); return null; }
-      if (delivering && delState === "far") { addr.setAttribute("aria-invalid", "true"); say("This address is too far for our delivery service. Choose collection instead, or chat with us on WhatsApp."); addr.focus(); return null; }
+      if (delivering && delState === "far") { addr.setAttribute("aria-invalid", "true"); say("This address is too far for our delivery service. Please chat with us on WhatsApp."); addr.focus(); return null; }
+      if (delivering && delState === "pending") { say("One moment, we’re still working out your delivery fee."); return null; }
       let giftText = "";
       if (gift && gift.checked) {
         [gName, gPhone].forEach((i) => i.removeAttribute("aria-invalid"));
@@ -541,7 +543,7 @@
       const how = $('input[name="how"]:checked', form).value, when = `${cal.label()}, ${cal.slot()}`;
       const chosen = rows.filter((r) => cups[r.dataset.id]);
       const items = Object.fromEntries(chosen.map((r) => [r.dataset.name, cups[r.dataset.id]]));
-      const body = (no) => `FIORI DIRECT ORDER\nOrder: ${no}\n\n${chosen.map((r) => `• ${cups[r.dataset.id]} x ${r.dataset.name}`).join("\n")}\n\n${how}\nPreferred date and time: ${when}\nPayment: ${payWord}${voucher ? `\nVoucher: ${voucher} (covers ${VOUCHER_CUPS} cups${delivering ? " and delivery" : ""})` : ""}\nName: ${fullName()}${delivering ? "\nAddress: " + addr.value.trim() + (addrSpot ? `\nMap: https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}` : "") : ""}\nWhatsApp: ${ph}${em ? "\nEmail: " + em : ""}${note.value.trim() ? "\nNotes: " + note.value.trim() : ""}${delivering ? (delFee ? `\nDelivery: ${money(delFee)} (zone ${delZone}, ${delKm.toFixed(1)} km from the kitchen). Book an Uber Courier.` : "\nDelivery: to confirm on WhatsApp.") : ""}${giftText}\n\nTotal: ${money(grand(c))}`;
+      const body = (no) => `FIORI DIRECT ORDER\nOrder: ${no}\n\n${chosen.map((r) => `• ${cups[r.dataset.id]} x ${r.dataset.name}`).join("\n")}\n\n${how}\nPreferred date and time: ${when}\nPayment: ${payWord}${voucher ? `\nVoucher: ${voucher} (covers ${VOUCHER_CUPS} cups${delivering ? " and delivery" : ""})` : ""}\nName: ${fullName()}${delivering ? "\nAddress: " + addr.value.trim() + (addrSpot ? `\nMap: https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}` : "") : ""}\nWhatsApp: ${ph}${em ? "\nEmail: " + em : ""}${note.value.trim() ? "\nNotes: " + note.value.trim() : ""}${delivering ? (delState === "ok" ? (delFee ? `\nDelivery: ${money(delFee)} (more than 15 km). Book an Uber Courier.` : "\nDelivery: free (within 15 km). Book an Uber Courier.") : "\nDelivery: fee worked out at checkout. Book an Uber Courier.") : ""}${giftText}\n\nTotal: ${money(grand(c))}`;
       const delivery = delivering && addrSpot ? {address: addr.value.trim(), lat: addrSpot.lat, lng: addrSpot.lng} : null;
       const first = name.value.trim().split(/\s+/)[0];
       /* the customer's confirmation on WhatsApp, in Fiori's own WhatsApp Business format (*bold* is WhatsApp's bold) */
@@ -551,7 +553,7 @@
       const confirm = (no, payLines) => [
         `Hi, ${first}.`, `Thanks for your Fiori order ${no}.`, "",
         ...chosen.map((r) => `• ${cups[r.dataset.id]} x ${product(r)}`), "",
-        ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`, ...(addrSpot ? [`https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : ["*Collection address:*", `${PICKUP}.`]), "",
+        ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`, ...(addrSpot ? [`https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : []), "",
         "*Preferred date and time:*", `${dayLine}.`, `${cal.slot()}.`, "[We’ll confirm the exact time with you soon.]", "",
         ...(voucher && grand(c) === 0 ? [`*Paid with Voucher ${voucher}*`]   // the voucher covered everything
           : voucher ? [`*Total: ${money(grand(c))}*`, `*Payment complete (Card payment + Voucher ${voucher})*`]
@@ -568,13 +570,12 @@
         `- WhatsApp: ${ph}`, ...(em ? [`- Email: ${em}`] : []),
         ...(note.value.trim() ? [`- Notes: ${note.value.trim()}`] : []),
         ...(gift && gift.checked ? [`- Gift for: ${gName.value.trim()}${phoneOk(gPhone.value) ? ` (${phoneOk(gPhone.value)})` : ""}`] : []),
-        ...(delivering && delFee ? [`- Delivery: ${money(delFee)}`] : []), "",
+        ...(delivering && delFee ? [`- Delivery: ${money(delFee)}`] : delivering && delState === "ok" ? ["- Delivery: free"] : []), "",
         ...(voucher ? [`- Voucher: ${voucher} (${VOUCHER_CUPS} cups${delivering ? " and delivery" : ""})`] : []),
         `- Total: ${money(grand(c))}`, `- Payment: ${payLine}`, "",
-        delivering ? "- Delivery" : "- Collection in Bergvliet"].join("\n");
+        delivering ? "- Delivery" : "- Collection"].join("\n");
       return {c, items, body, confirm, chat, em, ph, first, surname: surname.value.trim(), delivery, total: grand(c)};
     };
-    const PICKUP = "18 Midwood Avenue, Bergvliet, Cape Town, 7945";   // shared only in the customer’s WhatsApp confirmation
     const waTo = (ph, text) => `https://wa.me/${String(ph).replace(/\D/g, "")}?text=` + encodeURIComponent(text);
     const api = (path, data) => fetch(CHECKOUT_URL.replace(/\/$/, "") + path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined})
       .then((r) => r.json().then((j) => { if (!r.ok) { const e = new Error(j.error || "failed"); e.data = j; throw e; } return j; }));
@@ -594,7 +595,7 @@
         vBtn.disabled = true; vMsg.textContent = "Checking your voucher…";
         api("/voucher", {code}).then((j) => {
           VOUCHER_CUPS = Number(j && j.cups) >= 1 ? Number(j.cups) : 4; voucher = code; vIn.value = code; vIn.readOnly = true; vBtn.textContent = "Remove";
-          const del = $("#howUber"); if (del && !del.checked) { del.checked = true; del.dispatchEvent(new Event("change", {bubbles: true})); }   // voucher orders are usually delivered; collection is still one tap away
+          const del = $("#howUber"); if (del && !del.checked) { del.checked = true; del.dispatchEvent(new Event("change", {bubbles: true})); }
           render();
         }).catch((err) => {
           vIn.setAttribute("aria-invalid", "true");
