@@ -314,7 +314,7 @@
     const band = $("#paidBand"), bandTitle = $("#paidTitle"), bandText = $("#paidText");
     const showConfirmed = (pending, paidNo) => {
       const done = pending.text.replace("Payment: Card (Yoco)", "Payment: Paid by card (Yoco)");
-      band.hidden = false;
+      band.hidden = false; document.body.classList.add("order-done");   // only the confirmation shows; the menu still leads to the rest of the site
       bandTitle.textContent = `Thank you${pending.name ? ", " + pending.name.split(/\s+/)[0] : ""}. Order ${paidNo} is confirmed.`;
       bandText.hidden = false; bandText.textContent = "We’ll send your order confirmation on WhatsApp shortly. Questions in the meantime? Message us.";
       const box = $("#paidConfirm");

@@ -540,3 +540,6 @@ button{font:inherit;color:inherit}
 .allergens--diet{padding-top:clamp(36px,5vw,56px)}
 /* "fully booked" note under the time slots */
 .booked-note{margin:14px 0 0;font:italic 400 clamp(19px,2vw,21px)/1.35 var(--serif);color:#7a1f2b;text-wrap:pretty}
+/* after a confirmed order, the page shows only the heading, the confirmation and the footer */
+.order-done #main > :not(.page-head):not(#paidBand){display:none!important}
+.paid-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
