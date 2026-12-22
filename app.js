@@ -470,12 +470,17 @@
       let view = new Date(today.getFullYear(), today.getMonth(), 1), picked = null;
       const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       const long = (d) => d.toLocaleDateString("en-ZA", {weekday: "long", day: "numeric", month: "long"});
+      /* days with every delivery slot taken: the day can still be picked, its slots are greyed out and the note says when deliveries reopen */
+      const FULLY_BOOKED = {"2026-12-22": "All our delivery slots for today are fully booked. The next available delivery slot will be tomorrow, 23 December 2026."};
+      const bookedNote = $("#slotNote");
       const fixSlots = () => {
         const isToday = picked && picked.getTime() === today.getTime(), hour = new Date().getHours();
+        const full = picked && FULLY_BOOKED[iso(picked)];
         $$('input[name="slot"]', slots).forEach((r) => {
-          const past = isToday && hour >= Number(r.dataset.start) + 1;   // a slot stays open for its first hour
-          r.disabled = past; if (past && r.checked) r.checked = false;
+          const past = full || (isToday && hour >= Number(r.dataset.start) + 1);   // a slot stays open for its first hour
+          r.disabled = !!past; if (past && r.checked) r.checked = false;
         });
+        if (bookedNote) { bookedNote.textContent = full || ""; bookedNote.hidden = !full; }
       };
       const draw = () => {
         monthEl.textContent = view.toLocaleDateString("en-ZA", {month: "long", year: "numeric"});
@@ -539,7 +544,7 @@
         giftText = `\n\nGift for: ${gName.value.trim()}\nRecipient mobile: ${gp}${gMsg.value.trim() ? "\nMessage: " + gMsg.value.trim() : ""}`;
       }
       if (!cal.value()) { say("Choose your preferred date on the calendar."); cal.focus(); return null; }
-      if (!cal.slot()) { say("Choose a preferred time on that day."); cal.focusSlot(); return null; }
+      if (!cal.slot()) { say($("#slotNote") && !$("#slotNote").hidden ? "That day is fully booked for delivery. Please choose another date." : "Choose a preferred time on that day."); cal.focusSlot(); return null; }
       const how = $('input[name="how"]:checked', form).value, when = `${cal.label()}, ${cal.slot()}`;
       const chosen = rows.filter((r) => cups[r.dataset.id]);
       const items = Object.fromEntries(chosen.map((r) => [r.dataset.name, cups[r.dataset.id]]));
