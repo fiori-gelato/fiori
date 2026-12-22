@@ -431,7 +431,7 @@
       addr.addEventListener("blur", () => setTimeout(close, 120));
     })();
     const delNote = $("#delNote");
-    const DEL_HINT = "Choose your address from the list to see the delivery fee.";
+    const DEL_HINT = "Start typing and then select your address to see the delivery fee.";
     const priceDelivery = () => {
       if (!delNote) return;
       const mine = ++delSeq;
@@ -519,17 +519,17 @@
       [name, surname, email, phone, addr].forEach((i) => i.removeAttribute("aria-invalid"));
       const c = count();
       if (c < MIN_CUPS) { say(`Choose at least ${MIN_CUPS} cups, mixed however you like.`); $(".cup .plus", form).focus(); return null; }
+      const delivering = $("#howUber").checked;
+      if (delivering && addr.value.trim().length < 6) { addr.setAttribute("aria-invalid", "true"); say("Add your delivery address."); addr.focus(); return null; }
+      if (delivering && !addrSpot) { addr.setAttribute("aria-invalid", "true"); say("Choose your address from the suggestions, so we can work out the delivery fee."); addr.focus(); return null; }
+      if (delivering && delState === "far") { addr.setAttribute("aria-invalid", "true"); say("This address is too far for our delivery service. Please chat with us on WhatsApp."); addr.focus(); return null; }
+      if (delivering && delState === "pending") { say("One moment, we’re still working out your delivery fee."); return null; }
       if (!name.value.trim()) { name.setAttribute("aria-invalid", "true"); say("Tell us your name, so we know whose order it is."); name.focus(); return null; }
       if (!surname.value.trim()) { surname.setAttribute("aria-invalid", "true"); say("Add your surname too, so we can find your order."); surname.focus(); return null; }
       const ph = phoneOk(phone.value);
       if (!ph) { phone.setAttribute("aria-invalid", "true"); say(phone.value.trim() ? "Check your WhatsApp number. Something like 082 123 4567." : "Add your WhatsApp number, so we can confirm your order."); phone.focus(); return null; }
       const em = email.value.trim();
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { email.setAttribute("aria-invalid", "true"); say("Check your email address."); email.focus(); return null; }
-      const delivering = $("#howUber").checked;
-      if (delivering && addr.value.trim().length < 6) { addr.setAttribute("aria-invalid", "true"); say("Add your delivery address."); addr.focus(); return null; }
-      if (delivering && !addrSpot) { addr.setAttribute("aria-invalid", "true"); say("Choose your address from the suggestions, so we can work out the delivery fee."); addr.focus(); return null; }
-      if (delivering && delState === "far") { addr.setAttribute("aria-invalid", "true"); say("This address is too far for our delivery service. Please chat with us on WhatsApp."); addr.focus(); return null; }
-      if (delivering && delState === "pending") { say("One moment, we’re still working out your delivery fee."); return null; }
       let giftText = "";
       if (gift && gift.checked) {
         [gName, gPhone].forEach((i) => i.removeAttribute("aria-invalid"));

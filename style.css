@@ -519,6 +519,7 @@ button{font:inherit;color:inherit}
 .fb-photo{margin:40px 0 0;border-radius:var(--r-img);overflow:hidden;background:var(--frame)}
 .fb-photo img{display:block;width:100%;height:auto}
 .del-note{margin:12px 0 0;font:italic 400 17px/1.35 var(--serif);color:var(--ink-soft)}
+#delNote{color:var(--terracotta)}
 .del-note--far{color:var(--terracotta)}
 .del-note--far a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .gift-check{position:absolute;opacity:0;width:1px;height:1px}
@@ -534,3 +535,6 @@ button{font:inherit;color:inherit}
 /* the cart bar's total can wrap onto two lines on narrow phones, so the Checkout button never runs off the edge */
 .cartbar b{white-space:normal;min-width:0;font-size:clamp(14px,3.6vw,18px);text-wrap:balance}
 .cartbar .pill{flex-shrink:0}
+/* dietary box under the allergens: same look, closer together */
+.allergens:has(+ .allergens--diet){padding-bottom:0}
+.allergens--diet{padding-top:clamp(36px,5vw,56px)}
