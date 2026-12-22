@@ -113,11 +113,22 @@ async function notify(env, data) {
   } catch (_) { return false; }
 }
 const clip = (v, max) => String(v || "").slice(0, max);
+// The customer's WhatsApp confirmation is written in their browser, so a page left open from before a wording change
+// would send the old wording. This puts every confirmation into the current house style whatever page wrote it:
+// "Aslm, name." and "Shukran", no map link, no "we'll confirm the exact time" line.
+function houseStyle(t) {
+  if (!t) return t;
+  return t.replace(/^Hi, ([^\n]*)\.\n/, "Aslm, $1.\n")
+    .replace(/^Thanks for your Fiori order/m, "Shukran for your Fiori order")
+    .replace(/\nhttps:\/\/maps\.google\.com\/\?q=[-\d.,]+(?=\n)/, "")
+    .replace(/\n\[We’ll confirm the exact time with you soon\.\]/, "")
+    .replace(/\nThanks\n-Fiori Gelato/, "\nShukran\n-Fiori Gelato");
+}
 function orderFor(body, orderNo) {   // the website sends the order written out, with {ORDER} where the number goes
   const o = body && body.order && typeof body.order === "object" ? body.order : {};
   const fill = (t, max) => clip(t, max).split("{ORDER}").join(orderNo);
   const digits = clip(o.phone, 30).replace(/\D/g, "");
-  const confirm = fill(o.confirm, 3000);
+  const confirm = houseStyle(fill(o.confirm, 3000));
   return {text: fill(o.text, 4000), confirm, chat: fill(o.chat, 3000), name: clip(o.name, 80), phone: clip(o.phone, 30), email: clip(o.email, 120), how: clip(o.how, 80),
     wa: digits && confirm ? `https://wa.me/${digits}?text=${encodeURIComponent(confirm)}` : ""};
 }
