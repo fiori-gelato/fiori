@@ -320,7 +320,9 @@
       const box = $("#paidConfirm");
       if (box && pending.confirm) {
         box.textContent = "";
-        pending.confirm.replace(/FIO-(\d+)-(\d+)/g, "FIO\u2011$1\u2011$2").split("\n").forEach((line) => {
+        /* on screen it opens and closes with "Thanks"; only the WhatsApp message to the customer says "Aslm" and "Shukran" */
+        const screen = pending.confirm.replace(/^(Aslm|Hi), [^\n]*\n/, "").replace(/^Shukran for your/m, "Thanks for your").replace(/^Shukran$/m, "Thanks");
+        screen.replace(/FIO-(\d+)-(\d+)/g, "FIO\u2011$1\u2011$2").split("\n").forEach((line) => {
           const p = document.createElement("p"); if (!line.trim()) p.className = "gap";
           if (/^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(line)) { const a = document.createElement("a"); a.href = line; a.target = "_blank"; a.rel = "noopener"; a.textContent = "View on Google Maps"; p.append(a); box.append(p); return; }
           line.split(/(\*[^*]+\*)/).forEach((part) => { if (!part) return; if (/^\*[^*]+\*$/.test(part)) { const b = document.createElement("strong"); b.textContent = part.slice(1, -1); p.append(b); } else p.append(part); });
@@ -556,14 +558,14 @@
         return `${d.toLocaleDateString("en-GB", {weekday: "long"})}, ${d.getDate()} ${d.toLocaleDateString("en-GB", {month: "long"})} ${d.getFullYear()}`; })();
       const product = (r) => { const n = r.dataset.name.replace(/\*/g, "").trim(); return /sorbet$/i.test(n) ? n : `${n} Gelato`; };
       const confirm = (no, payLines) => [
-        `Hi, ${first}.`, `Thanks for your Fiori order ${no}.`, "",
+        `Aslm, ${first}.`, `Shukran for your Fiori order ${no}.`, "",
         ...chosen.map((r) => `• ${cups[r.dataset.id]} x ${product(r)}`), "",
-        ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`, ...(addrSpot ? [`https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : []), "",
-        "*Preferred date and time:*", `${dayLine}.`, `${cal.slot()}.`, "[We’ll confirm the exact time with you soon.]", "",
+        ...(delivering ? ["*Delivery address:*", `${addr.value.trim()}.`] : []), "",
+        "*Preferred date and time:*", `${dayLine}.`, `${cal.slot()}.`, "",
         ...(voucher && grand(c) === 0 ? [`*Paid with Voucher ${voucher}*`]   // the voucher covered everything
           : voucher ? [`*Total: ${money(grand(c))}*`, `*Payment complete (Card payment + Voucher ${voucher})*`]
           : [`*${delivering && delFee ? "Total (with delivery)" : "Total"}: ${money(grand(c))}*`, ...(payLines ? [`*${payLines}*`] : [])]), "",
-        "Thanks", "-Fiori Gelato 🔹"].join("\n");
+        "Shukran", "-Fiori Gelato 🔹"].join("\n");
       /* the customer's own WhatsApp to us after paying by card (the "WhatsApp us" button on the thank-you message) */
       const chat = (no, payLine) => [
         "Hi, Fiori 🔹", "I’d like to chat about this order.", "",
