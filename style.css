@@ -544,3 +544,7 @@ button{font:inherit;color:inherit}
 /* after a confirmed order, the page shows only the heading, the confirmation and the footer */
 .order-done #main > :not(.page-head):not(#paidBand){display:none!important}
 .paid-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+/* gift: the recipient's number, then the words for the gift tag in their own group */
+.gift-fields{display:grid;gap:20px}
+.gift-tag{margin:0;padding:0;border:0;min-width:0}
+.gift-tag legend{padding:0;margin:0 0 14px;font:italic 400 19px/1.2 var(--serif);color:var(--cocoa)}

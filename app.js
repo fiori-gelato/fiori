@@ -461,8 +461,8 @@
     addr.addEventListener("fiori:addr", priceDelivery);
     addr.addEventListener("input", () => { addrSpot = null; if (delState !== "none") { delSeq++; delFee = 0; delState = "none"; delNote.classList.remove("del-note--far"); delNote.textContent = DEL_HINT; render(); } });
     $$('input[name="how"]', form).forEach((r) => r.addEventListener("change", priceDelivery));
-    const gift = $("#oGift"), giftBox = $("#giftFields"), gName = $("#gName"), gPhone = $("#gPhone"), gMsg = $("#gMsg");
-    if (gift) gift.addEventListener("change", () => { giftBox.hidden = !gift.checked; if (gift.checked) gName.focus(); });
+    const gift = $("#oGift"), giftBox = $("#giftFields"), gName = $("#gName"), gPhone = $("#gPhone"), gMsg = $("#gMsg"), gFrom = $("#gFrom");
+    if (gift) gift.addEventListener("change", () => { giftBox.hidden = !gift.checked; if (gift.checked) gPhone.focus(); });
     /* preferred day: a small calendar (today up to two months ahead), then a time slot for that day */
     const cal = (() => {
       const grid = $("#calGrid"), monthEl = $("#calMonth"), prev = $("#calPrev"), next = $("#calNext"), slots = $("#slots"), slotDay = $("#slotDay"), hidden = $("#oDate");
@@ -545,11 +545,13 @@
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { email.setAttribute("aria-invalid", "true"); say("Check your email address."); email.focus(); return null; }
       let giftText = "";
       if (gift && gift.checked) {
-        [gName, gPhone].forEach((i) => i.removeAttribute("aria-invalid"));
-        if (!gName.value.trim()) { gName.setAttribute("aria-invalid", "true"); say("Add the recipient’s name."); gName.focus(); return null; }
+        [gName, gPhone, gFrom].forEach((i) => i.removeAttribute("aria-invalid"));
         const gp = phoneOk(gPhone.value);
-        if (!gp) { gPhone.setAttribute("aria-invalid", "true"); say("Add the recipient’s mobile number, like 082 123 4567."); gPhone.focus(); return null; }
-        giftText = `\n\nGift for: ${gName.value.trim()}\nRecipient mobile: ${gp}${gMsg.value.trim() ? "\nMessage: " + gMsg.value.trim() : ""}`;
+        if (!gp) { gPhone.setAttribute("aria-invalid", "true"); say("Add the recipient’s contact number, like 082 123 4567."); gPhone.focus(); return null; }
+        if (!gName.value.trim()) { gName.setAttribute("aria-invalid", "true"); say("Add who the gift tag is to."); gName.focus(); return null; }
+        if (!gFrom.value.trim()) { gFrom.setAttribute("aria-invalid", "true"); say("Add who the gift tag is from."); gFrom.focus(); return null; }
+        /* the gift tag lines, in the order they go on the tag (the order email shows them in bold) */
+        giftText = `\n\nRecipient mobile: ${gp}\nGift tag\nTo: ${gName.value.trim()}${gMsg.value.trim() ? "\nMessage: " + gMsg.value.trim() : ""}\nFrom: ${gFrom.value.trim()}`;
       }
       if (!cal.value()) { say("Choose your preferred date on the calendar."); cal.focus(); return null; }
       if (!cal.slot()) { say($("#slotNote") && $("#slotNote").dataset.all ? "That day is fully booked for delivery. Please choose another date." : "Choose a preferred time on that day."); cal.focusSlot(); return null; }
@@ -582,7 +584,7 @@
         ...(delivering ? [`- Address: ${addr.value.trim()}.`, ...(addrSpot ? [`- Map: https://maps.google.com/?q=${addrSpot.lat.toFixed(6)},${addrSpot.lng.toFixed(6)}`] : [])] : []),
         `- WhatsApp: ${ph}`, ...(em ? [`- Email: ${em}`] : []),
         ...(note.value.trim() ? [`- Notes: ${note.value.trim()}`] : []),
-        ...(gift && gift.checked ? [`- Gift for: ${gName.value.trim()}${phoneOk(gPhone.value) ? ` (${phoneOk(gPhone.value)})` : ""}`] : []),
+        ...(gift && gift.checked ? [`- Gift for: ${gName.value.trim()}${phoneOk(gPhone.value) ? ` (${phoneOk(gPhone.value)})` : ""}, from ${gFrom.value.trim()}`] : []),
         ...(delivering && delFee ? [`- Delivery: ${money(delFee)}`] : delivering && delState === "ok" ? ["- Delivery: free"] : []), "",
         ...(voucher ? [`- Voucher: ${voucher} (${VOUCHER_CUPS} cups${delivering ? " and delivery" : ""})`] : []),
         `- Total: ${money(grand(c))}`, `- Payment: ${payLine}`, "",
