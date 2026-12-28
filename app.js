@@ -501,7 +501,7 @@
         for (let n = 1; n <= days; n++) {
           const d = new Date(view.getFullYear(), view.getMonth(), n);
           const b = document.createElement("button"); b.type = "button"; b.className = "cal-day"; b.textContent = n;
-          b.setAttribute("aria-label", long(d)); b.dataset.iso = iso(d);
+          b.setAttribute("aria-label", `${n} ${d.toLocaleDateString("en-GB", {month: "long"})}, ${d.toLocaleDateString("en-GB", {weekday: "long"})}`); b.dataset.iso = iso(d);   // starts with the number shown, for voice control
           if (d < today || d > last) b.disabled = true;
           if (d.getTime() === today.getTime()) b.setAttribute("aria-current", "date");
           b.setAttribute("aria-pressed", picked && d.getTime() === picked.getTime() ? "true" : "false");
