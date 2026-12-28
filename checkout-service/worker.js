@@ -122,7 +122,11 @@ function houseStyle(t) {
     .replace(/^Thanks for your Fiori order/m, "Shukran for your Fiori order")
     .replace(/\nhttps:\/\/maps\.google\.com\/\?q=[-\d.,]+(?=\n)/, "")
     .replace(/\n\[We’ll confirm the exact time with you soon\.\]/, "")
-    .replace(/\nThanks\n-Fiori Gelato/, "\nShukran\n-Fiori Gelato");
+    .replace(/\nThanks\n-Fiori Gelato/, "\nShukran\n-Fiori Gelato")
+    // every order is paid on the website before it reaches us, so the WhatsApp message leaves out the total and payment lines
+    // (the customer's on-screen confirmation still shows them)
+    .replace(/^\*(Total[^\n]*|Payment complete[^\n]*|Paid with Voucher[^\n]*)\*$\n?/gm, "")
+    .replace(/\n{3,}/g, "\n\n");
 }
 function orderFor(body, orderNo) {   // the website sends the order written out, with {ORDER} where the number goes
   const o = body && body.order && typeof body.order === "object" ? body.order : {};
