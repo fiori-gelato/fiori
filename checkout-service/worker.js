@@ -173,10 +173,13 @@ async function stockCounts(env) {   // {flavour: cups}, or null if the sheet can
   } catch (_) { return null; }
 }
 async function soldOut(env, ctx) {   // cached for a minute so the order page stays quick
-  const cache = caches.default, ck = new Request("https://fiori-checkout.internal/stock-v1");
+  const cache = caches.default, ck = new Request("https://fiori-checkout.internal/stock-v2");
   const hit = await cache.match(ck); if (hit) return hit.json();
   const st = await stockCounts(env);
-  const out = {soldOut: st ? Object.keys(st).filter((k) => Number(st[k]) <= 0) : []};
+  // low: flavours down to 10 cups or fewer (10 is the most of one flavour the page allows), so the + button can stop there.
+  // The page never shows the number; it only says "No more in stock" when someone tries to add more.
+  const low = {}; if (st) Object.keys(st).forEach((k) => { const n = Number(st[k]); if (n > 0 && n <= 10) low[k] = n; });
+  const out = {soldOut: st ? Object.keys(st).filter((k) => Number(st[k]) <= 0) : [], low};
   ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(out), {headers: {"Content-Type": "application/json", "Cache-Control": "max-age=60"}})));
   return out;
 }

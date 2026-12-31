@@ -286,7 +286,17 @@
       const tag = document.createElement("em"); tag.className = "cup-out"; tag.textContent = "Out of stock"; $(".cup-name", r).append(tag);
       $(".plus", r).setAttribute("aria-label", `${r.dataset.name} is out of stock`);
     };
-    if (CHECKOUT_URL) fetch(CHECKOUT_URL.replace(/\/$/, "") + "/stock").then((r) => r.json()).then((j) => { (j.soldOut || []).forEach(markOut); render(); }).catch(() => {});
+    /* low stock: the service also says how many are left of a flavour that is down to 10 or fewer. The number is never shown;
+       a customer who tries to add more than that just sees "No more in stock" under the flavour. */
+    const LIMIT = {};
+    const maxNote = (r, on) => { const em = $(".cup-max", r); if (em) em.textContent = on ? "No more in stock" : ""; };
+    rows.forEach((r) => { const em = document.createElement("em"); em.className = "cup-max"; em.setAttribute("aria-live", "polite"); $(".cup-name", r).append(em); });
+    const setLimit = (flavour, n) => {
+      const r = rows.find((x) => x.dataset.name === flavour); if (!r) return;
+      LIMIT[r.dataset.id] = n;
+      if ((cups[r.dataset.id] || 0) > n) { cups[r.dataset.id] = n; maxNote(r, true); }   // a cart saved earlier, with more than is left now
+    };
+    if (CHECKOUT_URL) fetch(CHECKOUT_URL.replace(/\/$/, "") + "/stock").then((r) => r.json()).then((j) => { (j.soldOut || []).forEach(markOut); Object.entries(j.low || {}).forEach(([f, n]) => setLimit(f, Number(n))); render(); }).catch(() => {});
     const render = (changed) => {
       rows.forEach((r) => {
         const n = cups[r.dataset.id] || 0, out = $("output", r);
@@ -303,7 +313,9 @@
     };
     form.addEventListener("click", (e) => {
       const b = e.target.closest(".stepper button"); if (!b || b.disabled) return;
-      const id = b.closest(".cup").dataset.id;
+      const id = b.closest(".cup").dataset.id, row = b.closest(".cup");
+      if (b.classList.contains("plus") && LIMIT[id] !== undefined && (cups[id] || 0) >= LIMIT[id]) { maxNote(row, true); buzz([12, 40, 12]); return; }
+      if (b.classList.contains("minus")) maxNote(row, false);
       if (b.classList.contains("plus") && (cups[id] || 0) >= MAX_EACH) { openBig(b, b.closest(".cup").dataset.name); return; }
       const n = Math.max(0, Math.min(MAX_EACH, (cups[id] || 0) + (b.classList.contains("minus") ? -1 : 1)));
       if (n) cups[id] = n; else delete cups[id];
