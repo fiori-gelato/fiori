@@ -283,8 +283,8 @@
     const markOut = (flavour) => {
       const r = rows.find((x) => x.dataset.name === flavour); if (!r || r.classList.contains("cup--out")) return;
       r.classList.add("cup--out"); delete cups[r.dataset.id];
-      const tag = document.createElement("em"); tag.className = "cup-out"; tag.textContent = "Out of stock"; $(".cup-name", r).append(tag);
-      $(".plus", r).setAttribute("aria-label", `${r.dataset.name} is out of stock`);
+      const tag = document.createElement("em"); tag.className = "cup-out"; tag.textContent = "Out of stock. New batches will be churned soon."; $(".cup-name", r).append(tag);
+      $(".plus", r).setAttribute("aria-label", `${r.dataset.name} is out of stock. New batches will be churned soon.`);
     };
     /* low stock: the service also says how many are left of a flavour that is down to 10 or fewer. The number is never shown;
        a customer who tries to add more than that just sees "No more in stock" under the flavour. */
